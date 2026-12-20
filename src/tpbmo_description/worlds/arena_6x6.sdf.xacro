@@ -1,0 +1,246 @@
+<?xml version="1.0"?>
+<sdf version="1.9" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="scenario" default="single"/>
+  <xacro:arg name="fast_sim" default="false"/>
+  <xacro:arg name="s1_x" default="1.2"/>
+  <xacro:arg name="s1_y" default="0.8"/>
+  <xacro:arg name="s2_x" default="-1.3"/>
+  <xacro:arg name="s2_y" default="-1.1"/>
+
+  <xacro:property name="scen" value="$(arg scenario)"/>
+  <xacro:property name="fast" value="$(arg fast_sim)"/>
+  <xacro:property name="rt_rate" value="${0 if fast == 'true' else 250}"/>
+
+  <world name="tpbmo_arena_6x6">
+    <!-- Physics: 4 ms step (250 Hz); rt_rate=0 runs unthrottled for headless experiments -->
+    <physics name="default_physics" type="ignored">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>${rt_rate}</real_time_update_rate>
+    </physics>
+
+    <!-- Required Gazebo Harmonic core systems -->
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+
+    <scene>
+      <ambient>0.35 0.35 0.42 1.0</ambient>
+      <background>0.12 0.13 0.18 1.0</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <!-- Subtle overhead lighting so robots and grid stay visible around glowing sources -->
+    <light type="directional" name="overhead_dim">
+      <cast_shadows>false</cast_shadows>
+      <pose>0 0 8 0 0 0</pose>
+      <diffuse>0.45 0.45 0.55 1</diffuse>
+      <specular>0.15 0.15 0.20 1</specular>
+      <direction>0 0 -1</direction>
+    </light>
+
+    <!-- Light Source A -->
+    <light type="point" name="light_source_A">
+      <pose>$(arg s1_x) $(arg s1_y) 0.60 0 0 0</pose>
+      <diffuse>1.0 0.85 0.45 1</diffuse>
+      <specular>0.9 0.8 0.5 1</specular>
+      <intensity>4.5</intensity>
+      <attenuation>
+        <range>8.0</range>
+        <constant>0.2</constant>
+        <linear>0.4</linear>
+        <quadratic>0.5</quadratic>
+      </attenuation>
+      <cast_shadows>false</cast_shadows>
+    </light>
+
+    <model name="source_marker_A">
+      <static>true</static>
+      <pose>$(arg s1_x) $(arg s1_y) 0 0 0 0</pose>
+      <link name="link">
+        <!-- Glowing bulb suspended above robot height (non-colliding so robots can land directly under peak!) -->
+        <visual name="bulb">
+          <pose>0 0 0.60 0 0 0</pose>
+          <geometry><sphere><radius>0.12</radius></sphere></geometry>
+          <material>
+            <ambient>1.0 0.90 0.35 1</ambient>
+            <diffuse>1.0 0.90 0.35 1</diffuse>
+            <emissive>1.0 0.80 0.20 1</emissive>
+          </material>
+        </visual>
+        <visual name="halo_inner">
+          <pose>0 0 0.002 0 0 0</pose>
+          <geometry><cylinder><radius>0.35</radius><length>0.002</length></cylinder></geometry>
+          <material>
+            <ambient>0.70 0.45 0.95 0.45</ambient>
+            <diffuse>0.70 0.45 0.95 0.45</diffuse>
+            <emissive>0.55 0.30 0.85 0.45</emissive>
+          </material>
+        </visual>
+        <visual name="halo_mid">
+          <pose>0 0 0.0015 0 0 0</pose>
+          <geometry><cylinder><radius>0.80</radius><length>0.002</length></cylinder></geometry>
+          <material>
+            <ambient>0.55 0.35 0.90 0.28</ambient>
+            <diffuse>0.55 0.35 0.90 0.28</diffuse>
+            <emissive>0.35 0.20 0.65 0.28</emissive>
+          </material>
+        </visual>
+        <visual name="halo_outer">
+          <pose>0 0 0.001 0 0 0</pose>
+          <geometry><cylinder><radius>1.35</radius><length>0.001</length></cylinder></geometry>
+          <material>
+            <ambient>0.45 0.30 0.85 0.14</ambient>
+            <diffuse>0.45 0.30 0.85 0.14</diffuse>
+            <emissive>0.25 0.15 0.55 0.14</emissive>
+          </material>
+        </visual>
+        <visual name="center_cross">
+          <pose>0 0 0.0035 0 0 0</pose>
+          <geometry><cylinder><radius>0.06</radius><length>0.003</length></cylinder></geometry>
+          <material>
+            <ambient>0.10 0.95 0.65 1</ambient>
+            <diffuse>0.10 0.95 0.65 1</diffuse>
+            <emissive>0.10 0.85 0.55 1</emissive>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Optional Light Source B (dual scenario) -->
+    <xacro:if value="${scen == 'dual'}">
+      <light type="point" name="light_source_B">
+        <pose>$(arg s2_x) $(arg s2_y) 0.60 0 0 0</pose>
+        <diffuse>0.85 0.75 1.0 1</diffuse>
+        <specular>0.7 0.6 0.9 1</specular>
+        <intensity>3.8</intensity>
+        <attenuation>
+          <range>8.0</range>
+          <constant>0.2</constant>
+          <linear>0.4</linear>
+          <quadratic>0.5</quadratic>
+        </attenuation>
+        <cast_shadows>false</cast_shadows>
+      </light>
+
+      <model name="source_marker_B">
+        <static>true</static>
+        <pose>$(arg s2_x) $(arg s2_y) 0 0 0 0</pose>
+        <link name="link">
+          <visual name="bulb">
+            <pose>0 0 0.60 0 0 0</pose>
+            <geometry><sphere><radius>0.11</radius></sphere></geometry>
+            <material>
+              <ambient>0.85 0.65 1.0 1</ambient>
+              <diffuse>0.85 0.65 1.0 1</diffuse>
+              <emissive>0.75 0.50 1.0 1</emissive>
+            </material>
+          </visual>
+          <visual name="halo_inner">
+            <pose>0 0 0.002 0 0 0</pose>
+            <geometry><cylinder><radius>0.35</radius><length>0.002</length></cylinder></geometry>
+            <material>
+              <ambient>0.55 0.40 0.95 0.42</ambient>
+              <diffuse>0.55 0.40 0.95 0.42</diffuse>
+              <emissive>0.40 0.25 0.80 0.42</emissive>
+            </material>
+          </visual>
+          <visual name="halo_mid">
+            <pose>0 0 0.0015 0 0 0</pose>
+            <geometry><cylinder><radius>0.80</radius><length>0.002</length></cylinder></geometry>
+            <material>
+              <ambient>0.45 0.35 0.85 0.25</ambient>
+              <diffuse>0.45 0.35 0.85 0.25</diffuse>
+              <emissive>0.25 0.20 0.60 0.25</emissive>
+            </material>
+          </visual>
+          <visual name="halo_outer">
+            <pose>0 0 0.001 0 0 0</pose>
+            <geometry><cylinder><radius>1.35</radius><length>0.001</length></cylinder></geometry>
+            <material>
+              <ambient>0.40 0.30 0.80 0.12</ambient>
+              <diffuse>0.40 0.30 0.80 0.12</diffuse>
+              <emissive>0.20 0.15 0.45 0.12</emissive>
+            </material>
+          </visual>
+          <visual name="center_cross">
+            <pose>0 0 0.0035 0 0 0</pose>
+            <geometry><cylinder><radius>0.06</radius><length>0.003</length></cylinder></geometry>
+            <material>
+              <ambient>0.10 0.95 0.65 1</ambient>
+              <diffuse>0.10 0.95 0.65 1</diffuse>
+              <emissive>0.10 0.85 0.55 1</emissive>
+            </material>
+          </visual>
+        </link>
+      </model>
+    </xacro:if>
+
+    <!-- 6x6 m Arena Floor with 1m Grid Lines -->
+    <model name="arena_floor">
+      <static>true</static>
+      <link name="floor_link">
+        <collision name="floor_collision">
+          <geometry><plane><normal>0 0 1</normal><size>20 20</size></plane></geometry>
+          <surface>
+            <friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction>
+          </surface>
+        </collision>
+        <visual name="floor_visual">
+          <pose>0 0 -0.005 0 0 0</pose>
+          <geometry><box><size>6.0 6.0 0.01</size></box></geometry>
+          <material>
+            <ambient>0.90 0.91 0.95 1</ambient>
+            <diffuse>0.92 0.93 0.96 1</diffuse>
+            <specular>0.05 0.05 0.05 1</specular>
+          </material>
+        </visual>
+
+        <!-- Vertical & horizontal 1m grid lines -->
+        <xacro:macro name="grid_line" params="idx pos">
+          <visual name="gx_${idx}">
+            <pose>${pos} 0 0.0005 0 0 0</pose>
+            <geometry><box><size>0.012 6.0 0.0008</size></box></geometry>
+            <material><ambient>0.72 0.74 0.80 1</ambient><diffuse>0.72 0.74 0.80 1</diffuse></material>
+          </visual>
+          <visual name="gy_${idx}">
+            <pose>0 ${pos} 0.0005 0 0 0</pose>
+            <geometry><box><size>6.0 0.012 0.0008</size></box></geometry>
+            <material><ambient>0.72 0.74 0.80 1</ambient><diffuse>0.72 0.74 0.80 1</diffuse></material>
+          </visual>
+        </xacro:macro>
+        <xacro:grid_line idx="m2" pos="-2.0"/>
+        <xacro:grid_line idx="m1" pos="-1.0"/>
+        <xacro:grid_line idx="0"  pos="0.0"/>
+        <xacro:grid_line idx="p1" pos="1.0"/>
+        <xacro:grid_line idx="p2" pos="2.0"/>
+      </link>
+    </model>
+
+    <!-- 6x6 m Arena Perimeter Walls (inner bounds [-3.0, 3.0]^2) -->
+    <model name="arena_walls">
+      <static>true</static>
+      <link name="walls_link">
+        <collision name="wall_north_c"><pose>0 3.05 0.15 0 0 0</pose><geometry><box><size>6.2 0.10 0.30</size></box></geometry></collision>
+        <visual name="wall_north_v"><pose>0 3.05 0.15 0 0 0</pose><geometry><box><size>6.2 0.10 0.30</size></box></geometry>
+          <material><ambient>0.28 0.31 0.38 1</ambient><diffuse>0.32 0.35 0.42 1</diffuse></material>
+        </visual>
+
+        <collision name="wall_south_c"><pose>0 -3.05 0.15 0 0 0</pose><geometry><box><size>6.2 0.10 0.30</size></box></geometry></collision>
+        <visual name="wall_south_v"><pose>0 -3.05 0.15 0 0 0</pose><geometry><box><size>6.2 0.10 0.30</size></box></geometry>
+          <material><ambient>0.28 0.31 0.38 1</ambient><diffuse>0.32 0.35 0.42 1</diffuse></material>
+        </visual>
+
+        <collision name="wall_east_c"><pose>3.05 0 0.15 0 0 0</pose><geometry><box><size>0.10 6.2 0.30</size></box></geometry></collision>
+        <visual name="wall_east_v"><pose>3.05 0 0.15 0 0 0</pose><geometry><box><size>0.10 6.2 0.30</size></box></geometry>
+          <material><ambient>0.28 0.31 0.38 1</ambient><diffuse>0.32 0.35 0.42 1</diffuse></material>
+        </visual>
+
+        <collision name="wall_west_c"><pose>-3.05 0 0.15 0 0 0</pose><geometry><box><size>0.10 6.2 0.30</size></box></geometry></collision>
+        <visual name="wall_west_v"><pose>-3.05 0 0.15 0 0 0</pose><geometry><box><size>0.10 6.2 0.30</size></box></geometry>
+          <material><ambient>0.28 0.31 0.38 1</ambient><diffuse>0.32 0.35 0.42 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Launch Gazebo Harmonic 6x6 m arena, spawn 6 TurtleBots with LightIntensityPlugin,
+bridge ROS 2 <-> Gazebo topics, and run the TP-BMO or BMO controller.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+import yaml
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import (
+    DeclareLaunchArgument,
+    ExecuteProcess,
+    OpaqueFunction,
+    RegisterEventHandler,
+    Shutdown,
+    TimerAction,
+)
+from launch.event_handlers import OnProcessExit
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def _render_xacro(xacro_path: str, mappings: dict) -> str:
+    cmd = ['xacro', xacro_path]
+    for k, v in mappings.items():
+        cmd.append(f'{k}:={v}')
+    res = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    return res.stdout
+
+
+def _launch_setup(context, *args, **kwargs):
+    scenario = LaunchConfiguration('scenario').perform(context)
+    algorithm = LaunchConfiguration('algorithm').perform(context)
+    headless = LaunchConfiguration('headless').perform(context).lower() == 'true'
+    fast_sim = LaunchConfiguration('fast_sim').perform(context).lower() == 'true'
+    max_iters = int(LaunchConfiguration('max_iters').perform(context))
+    seed = int(LaunchConfiguration('seed').perform(context))
+    log_dir = LaunchConfiguration('log_dir').perform(context)
+    noise_stddev = float(LaunchConfiguration('noise_stddev').perform(context))
+    r0_frac = float(LaunchConfiguration('r0_frac').perform(context))
+    rmax_frac = float(LaunchConfiguration('rmax_frac').perform(context))
+    step_override = float(LaunchConfiguration('step_override').perform(context))
+    early_stop = int(LaunchConfiguration('early_stop_after_landed').perform(context))
+    auto_shutdown = LaunchConfiguration('auto_shutdown').perform(context).lower() == 'true'
+
+    desc_share = get_package_share_directory('tpbmo_description')
+    swarm_share = get_package_share_directory('tpbmo_swarm')
+    cfg_file = os.path.join(swarm_share, 'config', 'scenarios.yaml')
+
+    with open(cfg_file, 'r', encoding='utf-8') as f:
+        cfg = yaml.safe_load(f)
+
+    scen_cfg = cfg['scenarios'][scenario]
+    sources = scen_cfg['sources']
+    s1 = sources[0]
+    s2 = sources[1] if len(sources) > 1 else {'x': -1.3, 'y': -1.1, 'intensity': 0.85, 'scale_a': 0.55}
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix=f'tpbmo_{scenario}_{algorithm}_'))
+
+    # Render world SDF
+    world_xacro = os.path.join(desc_share, 'worlds', 'arena_6x6.sdf.xacro')
+    world_sdf = _render_xacro(world_xacro, {
+        'scenario': scenario,
+        'fast_sim': 'true' if fast_sim else 'false',
+        's1_x': s1['x'],
+        's1_y': s1['y'],
+        's2_x': s2['x'],
+        's2_y': s2['y'],
+    })
+    world_file = tmp_dir / f'arena_6x6_{scenario}.sdf'
+    world_file.write_text(world_sdf, encoding='utf-8')
+
+    # Start Gazebo Harmonic server (headless or GUI)
+    gz_args = ['-r']
+    if headless:
+        gz_args.append('-s')
+    gz_args.append(str(world_file))
+
+    gz_proc = ExecuteProcess(
+        cmd=['gz', 'sim', *gz_args],
+        output='screen',
+        name='gazebo_harmonic',
+    )
+
+    actions = [gz_proc]
+
+    # Render and spawn all 6 TurtleBots with their custom LightIntensityPlugin
+    robot_xacro = os.path.join(desc_share, 'models', 'turtlebot_bfly', 'turtlebot_bfly.sdf.xacro')
+    robot_names = cfg['robots']['names']
+    colors = cfg['robots']['colors_rgba']
+    spawn_poses = cfg['robots']['spawn_poses']
+
+    bridge_args = ['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock']
+    bridge_remaps = []
+
+    for i, rname in enumerate(robot_names):
+        rx, ry, ryaw = spawn_poses[i]
+        robot_sdf = _render_xacro(robot_xacro, {
+            'robot_name': rname,
+            'accent_color': colors[i],
+            'scenario': scenario,
+            'noise_stddev': noise_stddev,
+            'noise_seed': seed + 100 * i,
+            'sensor_rate': 25.0,
+            's1_x': s1['x'],
+            's1_y': s1['y'],
+            's1_intensity': s1['intensity'],
+            's1_a': s1['scale_a'],
+            's2_x': s2['x'],
+            's2_y': s2['y'],
+            's2_intensity': s2['intensity'],
+            's2_a': s2['scale_a'],
+        })
+        rfile = tmp_dir / f'{rname}.sdf'
+        rfile.write_text(robot_sdf, encoding='utf-8')
+
+        spawner = Node(
+            package='ros_gz_sim',
+            executable='create',
+            name=f'spawn_{rname}',
+            output='screen',
+            arguments=[
+                '-file', str(rfile),
+                '-name', rname,
+                '-x', str(rx),
+                '-y', str(ry),
+                '-z', '0.002',
+                '-Y', str(ryaw),
+            ],
+        )
+        # Stagger spawn calls slightly so Gazebo server accepts every robot cleanly
+        actions.append(TimerAction(period=1.5 + 0.25 * i, actions=[spawner]))
+
+        bridge_args.extend([
+            f'/model/{rname}/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
+            f'/model/{rname}/world_odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+            f'/model/{rname}/light_intensity@std_msgs/msg/Float64[gz.msgs.Double',
+        ])
+        bridge_remaps.extend([
+            (f'/model/{rname}/cmd_vel', f'/{rname}/cmd_vel'),
+            (f'/model/{rname}/world_odom', f'/{rname}/odom'),
+            (f'/model/{rname}/light_intensity', f'/{rname}/light_intensity'),
+        ])
+
+    bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='ros_gz_bridge',
+        output='screen',
+        arguments=bridge_args,
+        remappings=bridge_remaps,
+    )
+    actions.append(TimerAction(period=1.0, actions=[bridge]))
+
+    controller = Node(
+        package='tpbmo_swarm',
+        executable='tpbmo_controller',
+        name='tpbmo_controller',
+        output='screen',
+        parameters=[{
+            'use_sim_time': True,
+            'config_file': cfg_file,
+            'scenario': scenario,
+            'algorithm': algorithm,
+            'max_iters': max_iters,
+            'seed': seed,
+            'log_dir': log_dir,
+            'early_stop_after_landed': early_stop,
+            'noise_stddev': noise_stddev,
+            'r0_frac': r0_frac,
+            'rmax_frac': rmax_frac,
+            'step_override': step_override,
+            'max_linear_vel': 0.55,
+            'max_angular_vel': 2.5,
+            'step_timeout_sec': 5.0,
+            'settle_sec': 0.16,
+        }],
+    )
+    actions.append(TimerAction(period=3.5, actions=[controller]))
+
+    if auto_shutdown:
+        actions.append(
+            RegisterEventHandler(
+                OnProcessExit(
+                    target_action=controller,
+                    on_exit=[Shutdown(reason='TP-BMO experiment finished cleanly')],
+                )
+            )
+        )
+
+    return actions
+
+
+def generate_launch_description() -> LaunchDescription:
+    return LaunchDescription([
+        DeclareLaunchArgument('scenario', default_value='single',
+                              description='World scenario: single or dual'),
+        DeclareLaunchArgument('algorithm', default_value='tpbmo',
+                              description='Algorithm: tpbmo or bmo'),
+        DeclareLaunchArgument('headless', default_value='false',
+                              description='Run Gazebo Harmonic server headless (-s)'),
+        DeclareLaunchArgument('fast_sim', default_value='false',
+                              description='Run physics unthrottled (real_time_update_rate=0)'),
+        DeclareLaunchArgument('max_iters', default_value='100',
+                              description='Maximum TP-BMO/BMO iterations'),
+        DeclareLaunchArgument('seed', default_value='42',
+                              description='Random seed'),
+        DeclareLaunchArgument('log_dir', default_value='/home/siddhardha/Music/TP_BMO_WS/results/latest',
+                              description='Directory to write CSV/JSON logs'),
+        DeclareLaunchArgument('noise_stddev', default_value='0.0',
+                              description='Gaussian noise stddev added by LightIntensityPlugin'),
+        DeclareLaunchArgument('r0_frac', default_value='-1.0',
+                              description='Override initial territory radius fraction of W'),
+        DeclareLaunchArgument('rmax_frac', default_value='-1.0',
+                              description='Override max territory radius fraction of W'),
+        DeclareLaunchArgument('step_override', default_value='-1.0',
+                              description='Override step size B_s (meters)'),
+        DeclareLaunchArgument('early_stop_after_landed', default_value='5',
+                              description='Stop after all robots stay landed for K steps (0 disables)'),
+        DeclareLaunchArgument('auto_shutdown', default_value='true',
+                              description='Shut down Gazebo when controller finishes'),
+        OpaqueFunction(function=_launch_setup),
+    ])

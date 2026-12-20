@@ -1,0 +1,106 @@
+{
+  "algorithm": "tpbmo",
+  "scenario": "single",
+  "arena_width": 6.0,
+  "n_robots": 6,
+  "robot_names": [
+    "tb_0",
+    "tb_1",
+    "tb_2",
+    "tb_3",
+    "tb_4",
+    "tb_5"
+  ],
+  "spawn_poses": [
+    [
+      -2.1,
+      -1.6,
+      0.3
+    ],
+    [
+      -1.85,
+      1.45,
+      -0.45
+    ],
+    [
+      0.15,
+      -2.05,
+      1.35
+    ],
+    [
+      -0.45,
+      0.35,
+      0.1
+    ],
+    [
+      2.1,
+      -1.35,
+      2.25
+    ],
+    [
+      1.85,
+      2.1,
+      -2.1
+    ]
+  ],
+  "sources": [
+    {
+      "name": "source_A",
+      "x": 1.2,
+      "y": 0.8,
+      "intensity": 1.0,
+      "scale_a": 0.5
+    }
+  ],
+  "eps": 0.1,
+  "params": {
+    "step": 0.22,
+    "b1": 0.0,
+    "b2": 1.0,
+    "r0_frac": 0.25,
+    "rmax_frac": 1.0,
+    "theta": 2,
+    "c_r": 0.3,
+    "K": 5,
+    "grow": 2.0,
+    "shrink": 0.5,
+    "sig_min_frac": 0.02,
+    "retire_after": 3,
+    "tumble": 0.3
+  },
+  "noise_stddev": 0.0,
+  "seed": 42,
+  "iterations_run": 100,
+  "sim_elapsed_sec": 471.64,
+  "peaks_found_final": 1,
+  "peaks_total": 1,
+  "peaks_found_frac": 1.0,
+  "peak_first_found_iter": {
+    "0": 28
+  },
+  "final_peak_errors_m": [
+    0.002085
+  ],
+  "mean_final_peak_error_m": 0.002085,
+  "estimate_jitter_last20": 0.011605,
+  "msgs_total": 721,
+  "msgs_per_robot_per_iter": 1.1898,
+  "total_sensor_readings": 605,
+  "total_distance_m": 99.2441,
+  "mean_distance_per_robot_m": 16.5407,
+  "mean_distance_arena_widths": 2.7568,
+  "landed_frac": 0.1667,
+  "declared_sources": {
+    "count": 1,
+    "true": 1,
+    "duplicate": 0,
+    "false": 0,
+    "coords": [
+      [
+        1.197963,
+        0.801083
+      ]
+    ],
+    "mean_true_error_m": 0.002307
+  }
+}

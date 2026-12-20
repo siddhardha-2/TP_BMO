@@ -1,0 +1,328 @@
+<?xml version="1.0"?>
+<sdf version="1.9" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="robot_name" default="tb_0"/>
+  <xacro:arg name="accent_color" default="0.95 0.35 0.25 1.0"/>
+  <xacro:arg name="scenario" default="single"/>
+  <xacro:arg name="noise_stddev" default="0.0"/>
+  <xacro:arg name="noise_seed" default="42"/>
+  <xacro:arg name="sensor_rate" default="25.0"/>
+
+  <!-- Single light source params (6x6 arena [-3, 3]^2) -->
+  <xacro:arg name="s1_x" default="1.2"/>
+  <xacro:arg name="s1_y" default="0.8"/>
+  <xacro:arg name="s1_intensity" default="1.0"/>
+  <xacro:arg name="s1_a" default="0.5"/>
+
+  <!-- Dual light source params (used when scenario == 'dual') -->
+  <xacro:arg name="s2_x" default="-1.3"/>
+  <xacro:arg name="s2_y" default="-1.1"/>
+  <xacro:arg name="s2_intensity" default="0.85"/>
+  <xacro:arg name="s2_a" default="0.55"/>
+
+  <xacro:property name="rname" value="$(arg robot_name)"/>
+  <xacro:property name="acolor" value="$(arg accent_color)"/>
+  <xacro:property name="scen" value="$(arg scenario)"/>
+
+  <model name="${rname}">
+    <pose>0 0 0 0 0 0</pose>
+
+    <!-- Dummy ground-projection link -->
+    <link name="base_footprint"/>
+
+    <!-- Main TurtleBot3 Burger-class chassis (0.138 x 0.178 m) -->
+    <link name="base_link">
+      <inertial>
+        <pose>0.0 0 0.060 0 0 0</pose>
+        <mass>1.0</mass>
+        <inertia>
+          <ixx>0.006</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>0.006</iyy><iyz>0</iyz>
+          <izz>0.008</izz>
+        </inertia>
+      </inertial>
+
+      <!-- Bottom clearance = 0.085 - 0.065 = 0.020 m above floor so only wheels & casters contact ground -->
+      <collision name="base_collision">
+        <pose>-0.032 0 0.085 0 0 0</pose>
+        <geometry>
+          <box><size>0.140 0.140 0.130</size></box>
+        </geometry>
+      </collision>
+
+      <!-- Lower chassis plate -->
+      <visual name="lower_plate">
+        <pose>-0.032 0 0.030 0 0 0</pose>
+        <geometry>
+          <box><size>0.140 0.178 0.018</size></box>
+        </geometry>
+        <material>
+          <ambient>0.18 0.19 0.22 1</ambient>
+          <diffuse>0.22 0.24 0.28 1</diffuse>
+          <specular>0.2 0.2 0.2 1</specular>
+        </material>
+      </visual>
+
+      <!-- Battery/controller block -->
+      <visual name="electronics_deck">
+        <pose>-0.032 0 0.068 0 0 0</pose>
+        <geometry>
+          <box><size>0.110 0.110 0.056</size></box>
+        </geometry>
+        <material>
+          <ambient>0.12 0.13 0.15 1</ambient>
+          <diffuse>0.16 0.17 0.20 1</diffuse>
+        </material>
+      </visual>
+
+      <!-- Upper plate -->
+      <visual name="upper_plate">
+        <pose>-0.032 0 0.120 0 0 0</pose>
+        <geometry>
+          <box><size>0.140 0.178 0.012</size></box>
+        </geometry>
+        <material>
+          <ambient>0.18 0.19 0.22 1</ambient>
+          <diffuse>0.22 0.24 0.28 1</diffuse>
+        </material>
+      </visual>
+
+      <!-- Distinct colored robot ID ring -->
+      <visual name="accent_ring">
+        <pose>-0.032 0 0.130 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.068</radius><length>0.012</length></cylinder>
+        </geometry>
+        <material>
+          <ambient>${acolor}</ambient>
+          <diffuse>${acolor}</diffuse>
+          <emissive>0.15 0.15 0.15 1</emissive>
+        </material>
+      </visual>
+
+      <!-- Forward heading arrow indicator -->
+      <visual name="heading_marker">
+        <pose>0.032 0 0.138 0 0 0</pose>
+        <geometry>
+          <box><size>0.040 0.016 0.008</size></box>
+        </geometry>
+        <material>
+          <ambient>1.0 1.0 1.0 1</ambient>
+          <diffuse>1.0 1.0 1.0 1</diffuse>
+          <emissive>0.4 0.4 0.4 1</emissive>
+        </material>
+      </visual>
+
+      <!-- Decorative LiDAR turret shell -->
+      <visual name="lidar_turret">
+        <pose>-0.032 0 0.154 0 0 0</pose>
+        <geometry>
+          <cylinder><radius>0.036</radius><length>0.036</length></cylinder>
+        </geometry>
+        <material>
+          <ambient>0.08 0.08 0.10 1</ambient>
+          <diffuse>0.12 0.12 0.14 1</diffuse>
+        </material>
+      </visual>
+
+      <!-- Front caster wheel (frictionless ball support) -->
+      <collision name="caster_front_collision">
+        <pose>0.048 0 0.005 0 0 0</pose>
+        <geometry><sphere><radius>0.005</radius></sphere></geometry>
+        <surface>
+          <friction><ode><mu>0.0</mu><mu2>0.0</mu2><slip1>1.0</slip1><slip2>1.0</slip2></ode></friction>
+        </surface>
+      </collision>
+      <visual name="caster_front_visual">
+        <pose>0.048 0 0.005 0 0 0</pose>
+        <geometry><sphere><radius>0.005</radius></sphere></geometry>
+        <material><ambient>0.5 0.5 0.5 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material>
+      </visual>
+
+      <!-- Rear caster wheel (frictionless ball support) -->
+      <collision name="caster_back_collision">
+        <pose>-0.080 0 0.005 0 0 0</pose>
+        <geometry><sphere><radius>0.005</radius></sphere></geometry>
+        <surface>
+          <friction><ode><mu>0.0</mu><mu2>0.0</mu2><slip1>1.0</slip1><slip2>1.0</slip2></ode></friction>
+        </surface>
+      </collision>
+      <visual name="caster_back_visual">
+        <pose>-0.080 0 0.005 0 0 0</pose>
+        <geometry><sphere><radius>0.005</radius></sphere></geometry>
+        <material><ambient>0.5 0.5 0.5 1</ambient><diffuse>0.6 0.6 0.6 1</diffuse></material>
+      </visual>
+    </link>
+
+    <!-- Mounted LDR Light Intensity Sensor Dome (top mast) -->
+    <link name="light_sensor_link">
+      <pose>0.0 0.0 0.195 0 0 0</pose>
+      <inertial>
+        <mass>0.02</mass>
+        <inertia>
+          <ixx>1e-5</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>1e-5</iyy><iyz>0</iyz>
+          <izz>1e-5</izz>
+        </inertia>
+      </inertial>
+      <visual name="sensor_stalk">
+        <pose>0 0 -0.015 0 0 0</pose>
+        <geometry><cylinder><radius>0.008</radius><length>0.028</length></cylinder></geometry>
+        <material><ambient>0.7 0.7 0.7 1</ambient><diffuse>0.8 0.8 0.8 1</diffuse></material>
+      </visual>
+      <!-- Dual opposing LDR housing inspired by BflyBot (IFAC 2018) -->
+      <visual name="ldr_dome">
+        <geometry><sphere><radius>0.018</radius></sphere></geometry>
+        <material>
+          <ambient>1.0 0.85 0.25 1</ambient>
+          <diffuse>1.0 0.85 0.25 1</diffuse>
+          <emissive>0.65 0.50 0.10 1</emissive>
+        </material>
+      </visual>
+    </link>
+
+    <!-- Left wheel (radius 0.033 m, y = +0.080 m) -->
+    <link name="wheel_left_link">
+      <pose>0.0 0.080 0.033 -1.5707963 0 0</pose>
+      <inertial>
+        <mass>0.1</mass>
+        <inertia>
+          <ixx>5e-5</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>5e-5</iyy><iyz>0</iyz>
+          <izz>6e-5</izz>
+        </inertia>
+      </inertial>
+      <collision name="wheel_left_collision">
+        <geometry><cylinder><radius>0.033</radius><length>0.018</length></cylinder></geometry>
+        <surface>
+          <friction>
+            <ode><mu>1.5</mu><mu2>1.5</mu2></ode>
+          </friction>
+        </surface>
+      </collision>
+      <visual name="wheel_left_visual">
+        <geometry><cylinder><radius>0.033</radius><length>0.018</length></cylinder></geometry>
+        <material><ambient>0.05 0.05 0.06 1</ambient><diffuse>0.10 0.10 0.12 1</diffuse></material>
+      </visual>
+    </link>
+
+    <!-- Right wheel (radius 0.033 m, y = -0.080 m) -->
+    <link name="wheel_right_link">
+      <pose>0.0 -0.080 0.033 -1.5707963 0 0</pose>
+      <inertial>
+        <mass>0.1</mass>
+        <inertia>
+          <ixx>5e-5</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>5e-5</iyy><iyz>0</iyz>
+          <izz>6e-5</izz>
+        </inertia>
+      </inertial>
+      <collision name="wheel_right_collision">
+        <geometry><cylinder><radius>0.033</radius><length>0.018</length></cylinder></geometry>
+        <surface>
+          <friction>
+            <ode><mu>1.5</mu><mu2>1.5</mu2></ode>
+          </friction>
+        </surface>
+      </collision>
+      <visual name="wheel_right_visual">
+        <geometry><cylinder><radius>0.033</radius><length>0.018</length></cylinder></geometry>
+        <material><ambient>0.05 0.05 0.06 1</ambient><diffuse>0.10 0.10 0.12 1</diffuse></material>
+      </visual>
+    </link>
+
+    <!-- Joints -->
+    <joint name="base_joint" type="fixed">
+      <parent>base_footprint</parent>
+      <child>base_link</child>
+    </joint>
+
+    <joint name="light_sensor_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>light_sensor_link</child>
+    </joint>
+
+    <joint name="wheel_left_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>wheel_left_link</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit><lower>-1e16</lower><upper>1e16</upper></limit>
+      </axis>
+    </joint>
+
+    <joint name="wheel_right_joint" type="revolute">
+      <parent>base_link</parent>
+      <child>wheel_right_link</child>
+      <axis>
+        <xyz>0 0 1</xyz>
+        <limit><lower>-1e16</lower><upper>1e16</upper></limit>
+      </axis>
+    </joint>
+
+    <!-- Gazebo Harmonic DiffDrive plugin -->
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>wheel_left_joint</left_joint>
+      <right_joint>wheel_right_joint</right_joint>
+      <wheel_separation>0.160</wheel_separation>
+      <wheel_radius>0.033</wheel_radius>
+      <max_linear_acceleration>2.5</max_linear_acceleration>
+      <min_linear_acceleration>-2.5</min_linear_acceleration>
+      <max_angular_acceleration>6.0</max_angular_acceleration>
+      <min_angular_acceleration>-6.0</min_angular_acceleration>
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <topic>/model/${rname}/cmd_vel</topic>
+      <odom_topic>/model/${rname}/odometry</odom_topic>
+      <tf_topic>/model/${rname}/tf</tf_topic>
+      <frame_id>${rname}/odom</frame_id>
+      <child_frame_id>${rname}/base_footprint</child_frame_id>
+    </plugin>
+
+    <!-- Gazebo Harmonic JointStatePublisher plugin -->
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+      <topic>/model/${rname}/joint_states</topic>
+    </plugin>
+
+    <!-- Gazebo Harmonic PosePublisher plugin (world ground-truth pose for logging verification) -->
+    <plugin filename="gz-sim-pose-publisher-system" name="gz::sim::systems::PosePublisher">
+      <publish_link_pose>false</publish_link_pose>
+      <publish_nested_model_pose>true</publish_nested_model_pose>
+      <publish_model_pose>true</publish_model_pose>
+      <update_frequency>30</update_frequency>
+    </plugin>
+
+    <!-- Custom Gazebo Harmonic Light Intensity (LDR) Sensor Plugin -->
+    <plugin filename="liblight_intensity_plugin.so" name="tpbmo_gz_plugins::LightIntensityPlugin">
+      <sensor_link>light_sensor_link</sensor_link>
+      <sensor_offset>0 0 0</sensor_offset>
+      <topic>/model/${rname}/light_intensity</topic>
+      <update_rate>$(arg sensor_rate)</update_rate>
+      <combine_mode>sum</combine_mode>
+      <noise_stddev>$(arg noise_stddev)</noise_stddev>
+      <noise_seed>$(arg noise_seed)</noise_seed>
+
+      <light_source>
+        <name>source_A</name>
+        <x>$(arg s1_x)</x>
+        <y>$(arg s1_y)</y>
+        <z>0.60</z>
+        <intensity>$(arg s1_intensity)</intensity>
+        <scale_a>$(arg s1_a)</scale_a>
+        <model>lorentzian</model>
+        <use_2d_distance>true</use_2d_distance>
+      </light_source>
+
+      <xacro:if value="${scen == 'dual'}">
+        <light_source>
+          <name>source_B</name>
+          <x>$(arg s2_x)</x>
+          <y>$(arg s2_y)</y>
+          <z>0.60</z>
+          <intensity>$(arg s2_intensity)</intensity>
+          <scale_a>$(arg s2_a)</scale_a>
+          <model>lorentzian</model>
+          <use_2d_distance>true</use_2d_distance>
+        </light_source>
+      </xacro:if>
+    </plugin>
+  </model>
+</sdf>
