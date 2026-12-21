@@ -7,8 +7,8 @@ A complete **ROS 2 Jazzy** and **Gazebo Harmonic 8.11** workspace implementing *
 | Package | Description |
 |---|---|
 | `src/tpbmo_gz_plugins` | Custom C++ Gazebo Harmonic plugin (`liblight_intensity_plugin.so`) mounted on each TurtleBot's `light_sensor_link` dome. Publishes Lorentzian/Gaussian/3D inverse-square light intensity (`/model/<robot>/light_intensity`) and world-frame sensor pose (`/model/<robot>/world_odom`). |
-| `src/tpbmo_description` | Burger-class TurtleBot SDF/Xacro model (`turtlebot_bfly.sdf.xacro`) with mounted LDR light sensor, 2 cm chassis ground clearance, frictionless ball casters, and parameterized 6 × 6 m arena worlds (`arena_6x6.sdf.xacro` for single and dual light sources). |
-| `src/tpbmo_swarm` | Exact TP-BMO math engine (`tpbmo_math.py`), closed-loop ROS 2 controller (`tpbmo_controller.py`), launch file (`tpbmo_sim.launch.py`), multimodal TP-BMO test suite runner (`run_benchmarks.py`), and plotting generator (`generate_plots.py`). |
+| `src/tpbmo_description` | Burger-class TurtleBot SDF/Xacro model (`turtlebot_bfly.sdf.xacro`) with mounted LDR light sensor, 2 cm chassis ground clearance, frictionless ball casters, and two standalone 6 × 6 m Gazebo Harmonic worlds: `worlds/arena_6x6_single.sdf` (single source) and `worlds/arena_6x6_dual.sdf` (dual/multi-source). |
+| `src/tpbmo_swarm` | Exact TP-BMO math engine (`tpbmo_math.py`), closed-loop ROS 2 controller (`tpbmo_controller.py`), dedicated launch files (`single_source.launch.py`, `dual_source.launch.py`, plus shared `tpbmo_sim.launch.py`), multimodal TP-BMO test suite runner (`run_benchmarks.py`), and plotting generator (`generate_plots.py`). |
 
 ## Results & Graphs
 
@@ -30,11 +30,15 @@ See [`results/REPORT.md`](results/REPORT.md) for the full report, logs, and figu
 colcon build --symlink-install
 source install/setup.bash
 
-# Single light source in 6x6 m Gazebo Harmonic GUI (6 TurtleBots)
-ros2 launch tpbmo_swarm tpbmo_sim.launch.py scenario:=single headless:=false
+# Single light source world (arena_6x6_single.sdf) in Gazebo Harmonic GUI
+ros2 launch tpbmo_swarm single_source.launch.py
 
-# Dual light sources (A & B) in 6x6 m Gazebo Harmonic GUI (6 TurtleBots)
-ros2 launch tpbmo_swarm tpbmo_sim.launch.py scenario:=dual headless:=false
+# Dual / multi-source world (arena_6x6_dual.sdf) in Gazebo Harmonic GUI
+ros2 launch tpbmo_swarm dual_source.launch.py
+
+# Headless fast runs (optional)
+ros2 launch tpbmo_swarm single_source.launch.py headless:=true fast_sim:=true auto_shutdown:=true
+ros2 launch tpbmo_swarm dual_source.launch.py headless:=true fast_sim:=true auto_shutdown:=true
 
 # Run TP-BMO test suite & regenerate all plots
 ros2 run tpbmo_swarm run_benchmarks $PWD/results/tpbmo_tests.json

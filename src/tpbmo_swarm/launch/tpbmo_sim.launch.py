@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""Launch Gazebo Harmonic 6x6 m arena, spawn 6 TurtleBots with LightIntensityPlugin,
-bridge ROS 2 <-> Gazebo topics, and run the TP-BMO controller.
+"""Shared launch helper for TP-BMO 6x6 m Gazebo Harmonic simulations.
+
+Loads standalone worlds (`arena_6x6_single.sdf` or `arena_6x6_dual.sdf`) for
+normal GUI/real-time runs, or renders `arena_6x6.sdf.xacro` with unthrottled
+physics when `fast_sim:=true`.
 """
 
 from __future__ import annotations
@@ -34,8 +37,8 @@ def _render_xacro(xacro_path: str, mappings: dict) -> str:
     return res.stdout
 
 
-def _launch_setup(context, *args, **kwargs):
-    scenario = LaunchConfiguration('scenario').perform(context)
+def build_launch_actions(context, fixed_scenario: str | None = None):
+    scenario = fixed_scenario or LaunchConfiguration('scenario').perform(context)
     headless = LaunchConfiguration('headless').perform(context).lower() == 'true'
     fast_sim = LaunchConfiguration('fast_sim').perform(context).lower() == 'true'
     max_iters = int(LaunchConfiguration('max_iters').perform(context))
@@ -62,20 +65,23 @@ def _launch_setup(context, *args, **kwargs):
 
     tmp_dir = Path(tempfile.mkdtemp(prefix=f'tpbmo_{scenario}_'))
 
-    # Render world SDF
-    world_xacro = os.path.join(desc_share, 'worlds', 'arena_6x6.sdf.xacro')
-    world_sdf = _render_xacro(world_xacro, {
-        'scenario': scenario,
-        'fast_sim': 'true' if fast_sim else 'false',
-        's1_x': s1['x'],
-        's1_y': s1['y'],
-        's2_x': s2['x'],
-        's2_y': s2['y'],
-    })
-    world_file = tmp_dir / f'arena_6x6_{scenario}.sdf'
-    world_file.write_text(world_sdf, encoding='utf-8')
+    # Use standalone SDF world by default; render xacro only when fast_sim:=true
+    standalone_world = Path(desc_share) / 'worlds' / f'arena_6x6_{scenario}.sdf'
+    if not fast_sim and standalone_world.exists():
+        world_file = standalone_world
+    else:
+        world_xacro = os.path.join(desc_share, 'worlds', 'arena_6x6.sdf.xacro')
+        world_sdf = _render_xacro(world_xacro, {
+            'scenario': scenario,
+            'fast_sim': 'true' if fast_sim else 'false',
+            's1_x': s1['x'],
+            's1_y': s1['y'],
+            's2_x': s2['x'],
+            's2_y': s2['y'],
+        })
+        world_file = tmp_dir / f'arena_6x6_{scenario}.sdf'
+        world_file.write_text(world_sdf, encoding='utf-8')
 
-    # Start Gazebo Harmonic server (headless or GUI)
     gz_args = ['-r']
     if headless:
         gz_args.append('-s')
@@ -89,7 +95,6 @@ def _launch_setup(context, *args, **kwargs):
 
     actions = [gz_proc]
 
-    # Render and spawn all 6 TurtleBots with their custom LightIntensityPlugin
     robot_xacro = os.path.join(desc_share, 'models', 'turtlebot_bfly', 'turtlebot_bfly.sdf.xacro')
     robot_names = cfg['robots']['names']
     colors = cfg['robots']['colors_rgba']
@@ -133,7 +138,6 @@ def _launch_setup(context, *args, **kwargs):
                 '-Y', str(ryaw),
             ],
         )
-        # Stagger spawn calls slightly so Gazebo server accepts every robot cleanly
         actions.append(TimerAction(period=1.5 + 0.25 * i, actions=[spawner]))
 
         bridge_args.extend([
@@ -195,19 +199,17 @@ def _launch_setup(context, *args, **kwargs):
     return actions
 
 
-def generate_launch_description() -> LaunchDescription:
-    return LaunchDescription([
-        DeclareLaunchArgument('scenario', default_value='single',
-                              description='World scenario: single or dual'),
+def common_launch_arguments(default_max_iters: str = '100', default_log_dir: str = '/home/siddhardha/Music/TP_BMO_WS/results/latest'):
+    return [
         DeclareLaunchArgument('headless', default_value='false',
                               description='Run Gazebo Harmonic server headless (-s)'),
         DeclareLaunchArgument('fast_sim', default_value='false',
                               description='Run physics unthrottled (real_time_update_rate=0)'),
-        DeclareLaunchArgument('max_iters', default_value='100',
+        DeclareLaunchArgument('max_iters', default_value=default_max_iters,
                               description='Maximum TP-BMO iterations'),
         DeclareLaunchArgument('seed', default_value='42',
                               description='Random seed'),
-        DeclareLaunchArgument('log_dir', default_value='/home/siddhardha/Music/TP_BMO_WS/results/latest',
+        DeclareLaunchArgument('log_dir', default_value=default_log_dir,
                               description='Directory to write CSV/JSON logs'),
         DeclareLaunchArgument('noise_stddev', default_value='0.0',
                               description='Gaussian noise stddev added by LightIntensityPlugin'),
@@ -221,5 +223,13 @@ def generate_launch_description() -> LaunchDescription:
                               description='Stop after all robots stay landed for K steps (0 disables)'),
         DeclareLaunchArgument('auto_shutdown', default_value='true',
                               description='Shut down Gazebo when controller finishes'),
-        OpaqueFunction(function=_launch_setup),
+    ]
+
+
+def generate_launch_description() -> LaunchDescription:
+    return LaunchDescription([
+        DeclareLaunchArgument('scenario', default_value='single',
+                              description='World scenario: single or dual'),
+        *common_launch_arguments(),
+        OpaqueFunction(function=lambda ctx: build_launch_actions(ctx)),
     ])

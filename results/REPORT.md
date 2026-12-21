@@ -173,14 +173,14 @@ cd /home/siddhardha/Music/TP_BMO_WS
 colcon build --symlink-install
 source install/setup.bash
 
-# Single light source in 6x6 m Gazebo Harmonic GUI (6 TurtleBots)
-ros2 launch tpbmo_swarm tpbmo_sim.launch.py scenario:=single headless:=false
+# Single light source world (arena_6x6_single.sdf) in Gazebo Harmonic GUI
+ros2 launch tpbmo_swarm single_source.launch.py
 
-# Dual light sources (A & B) in 6x6 m Gazebo Harmonic GUI (6 TurtleBots)
-ros2 launch tpbmo_swarm tpbmo_sim.launch.py scenario:=dual headless:=false
+# Dual / multi-source world (arena_6x6_dual.sdf) in Gazebo Harmonic GUI
+ros2 launch tpbmo_swarm dual_source.launch.py
 
 # Headless fast run + regenerate graphs
-ros2 launch tpbmo_swarm tpbmo_sim.launch.py scenario:=single headless:=true fast_sim:=true max_iters:=100 log_dir:=$PWD/results/gazebo_single_tpbmo
+ros2 launch tpbmo_swarm single_source.launch.py headless:=true fast_sim:=true auto_shutdown:=true log_dir:=$PWD/results/gazebo_single_tpbmo
 ros2 run tpbmo_swarm run_benchmarks $PWD/results/tpbmo_tests.json
 ros2 run tpbmo_swarm generate_plots $PWD/results
 ```
