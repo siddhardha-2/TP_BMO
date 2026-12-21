@@ -19,7 +19,7 @@ setup(
     zip_safe=True,
     maintainer='siddhardha',
     maintainer_email='siddhardha@local.dev',
-    description='TP-BMO and BMO multi-TurtleBot swarm light localization in Gazebo Harmonic.',
+    description='TP-BMO multi-TurtleBot swarm light localization in Gazebo Harmonic.',
     license='MIT',
     tests_require=['pytest'],
     entry_points={

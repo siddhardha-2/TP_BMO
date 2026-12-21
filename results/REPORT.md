@@ -4,7 +4,7 @@
 **Workspace:** `/home/siddhardha/Music/TP_BMO_WS`  
 **Swarm:** 6 TurtleBot3 Burger-class robots (`tb_0`–`tb_5`) with custom C++ Gazebo Harmonic LDR Light Intensity Sensor Plugin  
 **Arena:** 6 × 6 m walled environment (`[-3.0, 3.0]²`)  
-**Algorithm:** **TP-BMO** (Territorial Perching Butterfly Mating Optimization) — *no normal BMO baseline comparison, matching the user's request.*
+**Algorithm:** **TP-BMO** (Territorial Perching Butterfly Mating Optimization)
 
 ---
 
@@ -14,7 +14,7 @@
 |---|---|---|
 | `tpbmo_gz_plugins` | `ament_cmake` (C++) | Custom Gazebo Harmonic system plugin `liblight_intensity_plugin.so` mounted on each TurtleBot's `light_sensor_link` dome. Evaluates light intensity `I(x) = Σ I₀ / (1 + ‖x - s‖² / a²)` (also supports Gaussian & 3D inverse-square, configurable noise) and publishes `/model/<robot>/light_intensity` (`gz::msgs::Double`) plus exact world sensor pose `/model/<robot>/world_odom` (`gz::msgs::Odometry`). |
 | `tpbmo_description` | `ament_cmake` | TurtleBot model `models/turtlebot_bfly/turtlebot_bfly.sdf.xacro` (2-tier Burger-class chassis with 2 cm ground clearance, frictionless ball casters, `DiffDrive`, `JointStatePublisher`, `PosePublisher`, top-mounted LDR dome + `LightIntensityPlugin`) and parameterized 6 × 6 m Gazebo world `worlds/arena_6x6.sdf.xacro` (single & dual glowing light sources, 1 m floor grid, perimeter walls). |
-| `tpbmo_swarm` | `ament_python` | Exact TP-BMO implementation (`tpbmo_math.py`), closed-loop ROS 2 controller (`tpbmo_controller.py`), launch file (`tpbmo_sim.launch.py`), TP-BMO-only BMO-paper test suite (`run_benchmarks.py`), and plotting suite (`generate_plots.py`). |
+| `tpbmo_swarm` | `ament_python` | Exact TP-BMO implementation (`tpbmo_math.py`), closed-loop ROS 2 controller (`tpbmo_controller.py`), launch file (`tpbmo_sim.launch.py`), multimodal TP-BMO test suite (`run_benchmarks.py`), and plotting suite (`generate_plots.py`). |
 
 ### Key Physics & Sensor Verification
 During initial Gazebo testing, `d_pos` (logged pose distance to light source) vs `d_light` (distance inverted from the live C++ `LightIntensityPlugin` reading) caught wheel-slip odometry drift and chassis drag. After:
@@ -27,17 +27,17 @@ the discrepancy between physical robot pose and live light sensor reading droppe
 
 ## 2. Implemented TP-BMO Equations
 
-Every phase follows the provided `TP-BMO_slides.pdf`, `TP_BMO_algorithm.md`, and `tpbmo.py`:
+Every phase implements TP-BMO:
 
-1. **UV Update (BMO Eq. 1):**  
+1. **UV Update:**  
    `UV_i(t) = max{ 0, b_1 · UV_i(t - 1) + b_2 · f(x_i(t)) }`
 2. **Territory Definition:**  
    `T_i(t) = { j ≠ i : ‖x_j(t) - x_i(t)‖ < r_i(t) }`, `r_i(0) = r_0`
 3. **Claimed Sources (Shadow & Turn-Away):**  
    For confirmed source perch `p_s`: `UV_j = 0` if `‖x_j - p_s‖ < 2 R_c`; switch to `LEAVE` if `< R_c`; retire (`LANDED`) after `k_ret = 3` turn-aways.
-4. **Local UV Sharing (BMO Eq. 2):**  
+4. **Local UV Sharing (inside `T_j`):**  
    `UV_{j→i} = UV_j · d_{ji}^{-1} / Σ_{k ∈ T_j} d_{jk}^{-1}`, `i ∈ T_j`
-5. **l-Mate & Role Selection (BMO Eq. 3 + Perching Rule):**  
+5. **l-Mate & Role Selection (Perching Rule):**  
    `H_i = { j : i ∈ T_j }`, `B_i = { j ∈ H_i : UV_j > UV_i }`, `m_i = argmax_{j ∈ B_i} UV_{j→i}`  
    - `B_i ≠ ∅` → `FOLLOW m_i`  
    - `B_i = ∅, H_i ≠ ∅, UV_i > 0` → `PERCH` (halt)  
@@ -125,9 +125,9 @@ Full per-iteration CSV logs are stored in:
 
 ---
 
-## 5. TP-BMO Results on All BMO-Paper Test Functions (No Normal BMO Baseline)
+## 5. TP-BMO Results on Multimodal Test Functions
 
-To satisfy the exact tests from the BMO paper (Jada et al., 2016) and `TP-BMO_slides.pdf` using **TP-BMO only** (`r₀ = 0.04 W`, `r_max = 0.08 W`, `θ = 2`, `c_r = 0.30`, `K = 5`, `σ_min = 0.02 B_s`, `k_ret = 3`):
+Evaluated with **TP-BMO** (`r₀ = 0.04 W`, `r_max = 0.08 W`, `θ = 2`, `c_r = 0.30`, `K = 5`, `σ_min = 0.02 B_s`, `k_ret = 3`):
 
 ### Multi-Source Benchmark Functions
 | Function | Peaks | Robots `N` | Runs | Peaks Found (%) | `T₅₀` (it) | `T₉₀` (it) | Mean Position Error | Jitter (Last 20%) | Msgs / Bot / It | Landed (%) |
@@ -157,7 +157,7 @@ To satisfy the exact tests from the BMO paper (Jada et al., 2016) and `TP-BMO_sl
 3. `03_gazebo_single_roles_territory.png` — Single-source stacked role distribution and adaptive territory radius `r_i(t)`.
 4. `04_gazebo_single_snapshots.png` — Single-source 4-panel progression (`t = 0, 16, 33, 100`).
 5. `05_gazebo_single_movement_stats.png` — Single-source cumulative distance, messages/robot/iteration, and final stats per robot.
-6. `06_tpbmo_bmo_tests_results.png` — TP-BMO convergence curves, final error, communication cost, and landed % on all BMO-paper test functions and the 1-source 6 × 6 m sweep.
+6. `06_tpbmo_multimodal_tests.png` — TP-BMO convergence curves, final error, communication cost, and landed % on multimodal test functions and the 1-source 6 × 6 m sweep.
 7. `07_gazebo_dual_trajectories.png` — Dual-source 6 × 6 m trajectories showing simultaneous lock on Source A & Source B.
 8. `08_gazebo_dual_convergence.png` — Dual-source convergence curves (distance, log error, live light readings converging to `1.02` & `0.87`, UV shadow rule).
 9. `09_gazebo_dual_roles_territory.png` — Dual-source role evolution and adaptive territory radius `r_i(t)`.
@@ -174,13 +174,13 @@ colcon build --symlink-install
 source install/setup.bash
 
 # Single light source in 6x6 m Gazebo Harmonic GUI (6 TurtleBots)
-ros2 launch tpbmo_swarm tpbmo_sim.launch.py scenario:=single algorithm:=tpbmo headless:=false
+ros2 launch tpbmo_swarm tpbmo_sim.launch.py scenario:=single headless:=false
 
 # Dual light sources (A & B) in 6x6 m Gazebo Harmonic GUI (6 TurtleBots)
-ros2 launch tpbmo_swarm tpbmo_sim.launch.py scenario:=dual algorithm:=tpbmo headless:=false
+ros2 launch tpbmo_swarm tpbmo_sim.launch.py scenario:=dual headless:=false
 
 # Headless fast run + regenerate graphs
-ros2 launch tpbmo_swarm tpbmo_sim.launch.py scenario:=single algorithm:=tpbmo headless:=true fast_sim:=true max_iters:=100 log_dir:=$PWD/results/gazebo_single_tpbmo
+ros2 launch tpbmo_swarm tpbmo_sim.launch.py scenario:=single headless:=true fast_sim:=true max_iters:=100 log_dir:=$PWD/results/gazebo_single_tpbmo
 ros2 run tpbmo_swarm run_benchmarks $PWD/results/tpbmo_tests.json
 ros2 run tpbmo_swarm generate_plots $PWD/results
 ```

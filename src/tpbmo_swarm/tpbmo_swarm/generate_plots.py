@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generate TP-BMO-only convergence graphs, trajectories, role/territory plots,
-step snapshots, movement logs, and BMO-paper test suite convergence figures.
+"""Generate TP-BMO convergence graphs, trajectories, role/territory plots,
+step snapshots, movement logs, and multimodal test suite figures.
 """
 
 from __future__ import annotations
@@ -184,7 +184,7 @@ def plot_convergence(run_dir: Path, out_file: Path, title_suffix: str = ''):
         it = [int(r['iteration']) for r in rows]
         uv = [float(r['uv']) for r in rows]
         ax.plot(it, uv, color=ROBOT_COLORS[i % len(ROBOT_COLORS)], linewidth=1.8, label=f'tb_{i}')
-    ax.set_title('UV Brightness Signal UVᵢ(t) (BMO Eq. 1 + Shadow Rule)')
+    ax.set_title('UV Brightness Signal UVᵢ(t) (TP-BMO + Shadow Rule)')
     ax.set_xlabel('Iteration t')
     ax.set_ylabel('UV Signal')
     ax.legend(fontsize=8, ncol=2)
@@ -340,14 +340,14 @@ def plot_movement_stats(run_dir: Path, out_file: Path, title_suffix: str = ''):
     plt.close(fig)
 
 
-def plot_tpbmo_bmo_tests(tests_json: Path, out_file: Path):
+def plot_tpbmo_multimodal_tests(tests_json: Path, out_file: Path):
     data = _load_json(tests_json)
     ms = data['multi_source']
     ss = data['single_source_6x6']
 
     fig, axes = plt.subplots(2, 2, figsize=(14.0, 9.4))
 
-    # (a) Convergence curves: % of peaks found vs iteration (all BMO-paper functions)
+    # (a) Convergence curves: % of peaks found vs iteration (multimodal test functions)
     ax = axes[0, 0]
     palette = ['#e74c3c', '#2e86c1', '#27ae60', '#f39c12', '#8e44ad', '#17a2b8']
     for col, (k, v) in zip(palette, ms.items()):
@@ -355,7 +355,7 @@ def plot_tpbmo_bmo_tests(tests_json: Path, out_file: Path):
         x = np.arange(1, len(y) + 1)
         ax.plot(x, y, color=col, linewidth=2.1,
                 label=f"{v['label']} ({v['peaks']} peaks, N={v['N']})")
-    ax.set_title('TP-BMO Convergence on All BMO-Paper Test Functions')
+    ax.set_title('TP-BMO Convergence on Multimodal Test Functions')
     ax.set_xlabel('Iteration t')
     ax.set_ylabel('Peaks Found (%)')
     ax.set_ylim(0, 105)
@@ -403,7 +403,7 @@ def plot_tpbmo_bmo_tests(tests_json: Path, out_file: Path):
                 va='center', fontsize=8.2, fontweight='bold')
     ax.set_xlim(0, max(msgs) * 1.55)
 
-    fig.suptitle('TP-BMO Results on All BMO-Paper Test Functions (No Normal BMO Baseline)',
+    fig.suptitle('TP-BMO Results on Multimodal & 1-Source 6×6 m Test Functions',
                  fontsize=14, fontweight='bold')
     fig.tight_layout(rect=[0, 0, 1, 0.96])
     fig.savefig(out_file, dpi=180)
@@ -433,7 +433,7 @@ def main():
                             '(Single Source, 6 TurtleBots)')
 
     if tests_json.exists():
-        plot_tpbmo_bmo_tests(tests_json, figs / '06_tpbmo_bmo_tests_results.png')
+        plot_tpbmo_multimodal_tests(tests_json, figs / '06_tpbmo_multimodal_tests.png')
 
     if (dual_tp / 'run_metadata.json').exists():
         plot_arena_trajectories(dual_tp, figs / '07_gazebo_dual_trajectories.png',

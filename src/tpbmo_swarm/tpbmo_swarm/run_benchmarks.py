@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Run TP-BMO ONLY on all test functions from the BMO paper (Jada et al., 2016)
-plus the 1-source 6x6 arena test (matching run_single_source.py).
+"""Run TP-BMO on multimodal test functions (f1, f2, f3, f4) and the 1-source 6x6 arena.
 
-No normal BMO baseline is run here; full TP-BMO convergence curves, accuracy,
-jitter, communication, distance, declared sources, and landed fractions are saved.
+Logs full TP-BMO convergence curves, accuracy, jitter, communication, distance,
+declared sources, and landed fractions.
 """
 
 from __future__ import annotations
@@ -86,23 +85,23 @@ def get_bench(name: str, dim: int = 2) -> Benchmark:
     if name == 'f1':
         return Benchmark('f1 3-peaks', f1_peaks, np.array([-3.0, -3.0]), np.array([3.0, 3.0]),
                          _f1_peak_list(), eps=0.10,
-                         bmo=dict(N=50, iters=350, step=0.02, b1=0.0, b2=3.0))
+                         params=dict(N=50, iters=350, step=0.02, b1=0.0, b2=3.0))
     if name == 'f2':
         lo, hi = -150.0, 150.0
         return Benchmark('f2 Schwefel', f2_schwefel, np.full(2, lo), np.full(2, hi),
                          _separable_peaks(_schwefel_1d, lo, hi, 2), eps=3.0,
-                         bmo=dict(N=500, iters=400, step=0.5, b1=0.0, b2=3.0))
+                         params=dict(N=500, iters=400, step=0.5, b1=0.0, b2=3.0))
     if name == 'f3':
         lo, hi = -5.0, 5.0
         return Benchmark('f3 Rastrigin', f3_rastrigin, np.full(2, lo), np.full(2, hi),
                          _separable_peaks(_rastrigin_1d, lo, hi, 2), eps=0.10,
-                         bmo=dict(N=1000, iters=120, step=0.009, b1=0.1, b2=3.0))
+                         params=dict(N=1000, iters=120, step=0.009, b1=0.1, b2=3.0))
     if name == 'f4':
         lo, hi = -np.pi, np.pi
         n_paper = {2: 41, 3: 150, 4: 500}
         return Benchmark(f'f4 equal-peaks m={dim}', f4_equal, np.full(dim, lo), np.full(dim, hi),
                          _separable_peaks(lambda x: np.cos(x) ** 2, lo, hi, dim), eps=0.20,
-                         bmo=dict(N=n_paper[dim], iters=150, step=0.1, b1=0.0, b2=0.3))
+                         params=dict(N=n_paper[dim], iters=150, step=0.1, b1=0.0, b2=0.3))
     raise ValueError(name)
 
 
@@ -118,7 +117,7 @@ def _std_or_none(rows: List[Dict], k: str):
 
 def _run_tpbmo_bench(key: str, name: str, dim: int, runs: int) -> Dict:
     b = get_bench(name, dim)
-    p = b.bmo
+    p = b.params
     N, T = p['N'], p['iters']
     rows = []
     pr_curves = []
@@ -219,7 +218,7 @@ def main():
         ('f4_m4', 'f4', 4, 3),
     ]
     results = {}
-    print('Running TP-BMO ONLY on all BMO paper test functions...')
+    print('Running TP-BMO on multimodal test functions (f1, f2, f3, f4)...')
     for key, name, dim, runs in jobs:
         val = _run_tpbmo_bench(key, name, dim, runs)
         results[key] = val
@@ -229,7 +228,7 @@ def main():
               f"err={val['err_mean']:.5f} | jitter={val['jitter_mean']:.5f} | "
               f"msgs/bot/it={val['msgs_per_bot_it']:.2f} | landed={val['landed_frac']*100:.0f}%")
 
-    print('Running TP-BMO ONLY on 1-source 6x6 arena (N=3,5,6,10,20, 30 seeds each)...')
+    print('Running TP-BMO on 1-source 6x6 arena (N=3,5,6,10,20, 30 seeds each)...')
     single = _run_single_source_suite(seeds=30)
     for k, v in single.items():
         print(f"  {k:4s} | found={v['found_pct']:5.1f}% | T_all={v['T_all_median']:5.1f} | "
@@ -238,7 +237,7 @@ def main():
 
     payload = {'multi_source': results, 'single_source_6x6': single}
     out_path.write_text(json.dumps(payload, indent=2), encoding='utf-8')
-    print(f'Saved TP-BMO-only test results to {out_path}')
+    print(f'Saved TP-BMO test results to {out_path}')
 
 
 if __name__ == '__main__':

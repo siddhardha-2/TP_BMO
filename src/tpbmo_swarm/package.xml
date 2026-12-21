@@ -3,7 +3,7 @@
 <package format="3">
   <name>tpbmo_swarm</name>
   <version>1.0.0</version>
-  <description>TP-BMO and BMO swarm controller, Gazebo Harmonic launcher, logger, benchmarks, and plotting tools.</description>
+  <description>TP-BMO swarm controller, Gazebo Harmonic launcher, logger, test suite, and plotting tools.</description>
   <maintainer email="siddhardha@local.dev">siddhardha</maintainer>
   <license>MIT</license>
 

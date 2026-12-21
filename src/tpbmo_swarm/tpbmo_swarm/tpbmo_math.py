@@ -1,26 +1,23 @@
-"""Exact mathematical implementation of TP-BMO and baseline BMO.
-
-Matches the reference implementation in TP-BMO_for_review.zip (tpbmo.py &
-algorithms.py) and the equations in TP-BMO_slides.pdf / BMO (Jada et al., 2016).
+"""Exact mathematical implementation of TP-BMO
+(Territorial Perching Butterfly Mating Optimization).
 
 Two interfaces are provided:
-  1. Stateful step-by-step engines (TPBMOEngine / BMOEngine) used by the live
-     ROS 2 Gazebo Harmonic controller, consuming actual robot poses and live
+  1. Stateful step-by-step engine (`TPBMOEngine`) used by the live ROS 2
+     Gazebo Harmonic controller, consuming actual robot world poses and live
      LightIntensityPlugin readings each iteration.
-  2. Vectorised simulation helpers (bmo_sim / tp_bmo_sim / evaluate) used to
-     reproduce and verify the full benchmark suite against the reference results.
+  2. Vectorised simulation helper (`tp_bmo_sim` + `evaluate`) used to run
+     and evaluate TP-BMO across multimodal test functions and 6x6 arenas.
 """
 
 from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-EPS_D = 1e-9
 SEARCH, FOLLOW, PERCH, SOURCE, LEAVE, LANDED = range(6)
 MODE_NAMES = ["search", "follow", "perch", "source", "leave", "landed"]
 
@@ -38,108 +35,26 @@ def _units(rng: np.random.Generator, n: int, d: int) -> np.ndarray:
     return u / nrm
 
 
-def lmate_selection(X: np.ndarray, UV: np.ndarray, uv_check: bool = True) -> np.ndarray:
-    """BMO Eq. 2 & Eq. 3 (global UV sharing and l-mate choice)."""
-    n = len(X)
-    if n < 2:
-        return np.full(n, -1, dtype=int)
-    D = np.maximum(pairwise_dist(X, X), EPS_D)
-    W = 1.0 / D
-    np.fill_diagonal(W, 0.0)
-    R = UV[:, None] * W / W.sum(axis=1, keepdims=True)
-    elig = np.ones((n, n), bool) if not uv_check else (UV[:, None] > UV[None, :])
-    np.fill_diagonal(elig, False)
-    score = np.where(elig, R, -np.inf)
-    mate = score.argmax(axis=0)
-    mate[~np.isfinite(score.max(axis=0))] = -1
-    return mate
-
-
-def step_towards(X: np.ndarray, mate: np.ndarray, step: float,
-                 lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
-    """BMO Eq. 4 (fixed step B_s along unit vector toward l-mate)."""
-    Xn = X.copy()
-    has = mate >= 0
-    if has.any():
-        d = X[mate[has]] - X[has]
-        nrm = np.linalg.norm(d, axis=1, keepdims=True)
-        mv = nrm[:, 0] > EPS_D
-        upd = X[has].copy()
-        upd[mv] += step * d[mv] / nrm[mv]
-        Xn[has] = upd
-    return np.clip(Xn, lo, hi)
-
-
-# =========================================================== Live ROS2 Engines
-class BMOEngine:
-    """Stateful baseline BMO engine driven by live Gazebo poses and light readings."""
-
-    def __init__(self, n_robots: int, lo: np.ndarray, hi: np.ndarray,
-                 step: float = 0.22, b1: float = 0.0, b2: float = 1.0):
-        self.N = n_robots
-        self.d = len(lo)
-        self.lo = np.asarray(lo, dtype=float)
-        self.hi = np.asarray(hi, dtype=float)
-        self.step = float(step)
-        self.b1 = float(b1)
-        self.b2 = float(b2)
-        self.UV = np.zeros(self.N, dtype=float)
-        self.mode = np.full(self.N, FOLLOW, dtype=int)
-        self.r = np.full(self.N, float(np.max(self.hi - self.lo)), dtype=float)
-        self.stable = np.zeros(self.N, dtype=int)
-        self.flat = np.zeros(self.N, dtype=int)
-        self.turned = np.zeros(self.N, dtype=int)
-        self.is_src = np.zeros(self.N, dtype=bool)
-        self.sig = np.zeros(self.N, dtype=float)
-        self.P = np.zeros((self.N, self.d), dtype=float)
-        self.mate = np.full(self.N, -1, dtype=int)
-        self.msgs_received = np.full(self.N, self.N - 1, dtype=int)
-
-    def compute_targets(self, X: np.ndarray, fx: np.ndarray) -> Dict:
-        X = np.asarray(X, dtype=float)
-        fx = np.asarray(fx, dtype=float)
-        # BMO Eq. 1
-        self.UV = np.maximum(0.0, self.b1 * self.UV + self.b2 * fx)
-        # BMO Eq. 2-3
-        self.mate = lmate_selection(X, self.UV)
-        # BMO Eq. 4
-        Xn = step_towards(X, self.mate, self.step, self.lo, self.hi)
-        msgs = self.N * (self.N - 1)
-        self.msgs_received = np.full(self.N, self.N - 1, dtype=int)
-        return dict(
-            targets=Xn,
-            uv=self.UV.copy(),
-            mode=self.mode.copy(),
-            mate=self.mate.copy(),
-            r=self.r.copy(),
-            stable=self.stable.copy(),
-            flat=self.flat.copy(),
-            turned=self.turned.copy(),
-            is_src=self.is_src.copy(),
-            sig=self.sig.copy(),
-            msgs_total=int(msgs),
-            msgs_received=self.msgs_received.copy(),
-            perch_points=self.P.copy(),
-        )
-
-    def landed_sources(self) -> np.ndarray:
-        return np.empty((0, self.d), dtype=float)
-
-    def active_candidates(self) -> np.ndarray:
-        return np.empty((0, self.d), dtype=float)
-
-
+# ============================================================ Live ROS2 Engine
 class TPBMOEngine:
     """Stateful TP-BMO engine driven by live Gazebo poses and light readings.
 
-    Implements all 6 phases exactly as defined in tpbmo.py:
-      1. UV update (BMO Eq. 1)
-      2. Claimed sources: shadow (2*R_c) & turn-away (R_c, retire after k_ret)
-      3. Local UV sharing inside each Bfly's own territory T_j (BMO Eq. 2)
-      4. Role selection (SEARCH / PERCH / FOLLOW) & adaptive territory radius
-      5. Confirmation of source after K iterations as perch-with-followers or flat search
-      6. Movement (FOLLOW one step short, SEARCH run-and-tumble, LEAVE, SOURCE compass probe)
-         + duplicate source resolution
+    Implements all 6 phases of TP-BMO:
+      1. UV update:          UV_i(t) = max(0, b1 * UV_i(t-1) + b2 * f(x_i(t)))
+      2. Claimed sources:    shadow within 2*R_c (UV=0), turn-away within R_c
+                             (switch to LEAVE; retire as LANDED after k_ret)
+      3. Local UV sharing:   inside each robot's own territory T_j (radius r_j),
+                             UV_{j->i} = UV_j * d_ji^-1 / sum_{k in T_j} d_jk^-1
+      4. Role selection &    SEARCH (heard nobody), PERCH (nobody brighter),
+         adaptive radius:    FOLLOW (argmax brighter UV_{j->i});
+                             r_i grows if n_i < theta, shrinks if n_i > theta
+      5. Source confirm:     PERCH with >=1 follower (or flat lone SEARCH) for
+                             K consecutive iterations -> SOURCE (UV-dark, claims
+                             R_c, releases followers to LEAVE)
+      6. Movement:           FOLLOW one step short of mate, SEARCH run-and-tumble,
+                             LEAVE away from source, SOURCE compass probe out/back
+                             (land when sigma < sig_min), PERCH/LANDED halt,
+                             plus duplicate source resolution within R_c.
     """
 
     def __init__(
@@ -231,7 +146,7 @@ class TPBMOEngine:
         fx_arr = np.full(self.N, np.nan, dtype=float)
         fx_arr[act] = fx_in[act]
 
-        # Phase 1: UV update (BMO Eq. 1) for active non-source robots
+        # Phase 1: UV update for active non-source robots
         upd = act & ~self.is_src
         self.UV[upd] = np.maximum(0.0, self.b1 * self.UV[upd] + self.b2 * fx_arr[upd])
         msgs_recv = np.zeros(self.N, dtype=int)
@@ -260,7 +175,7 @@ class TPBMOEngine:
         if len(idx):
             D = pairwise_dist(X[idx], X[idx])
             np.fill_diagonal(D, np.inf)
-            S = D < self.r[idx][:, None]  # S[j, i]: i is inside j's circle
+            S = D < self.r[idx][:, None]  # S[j, i]: i is inside j's territory circle
             msgs += int(S.sum())
             msgs_recv[idx] += S.sum(axis=0)
 
@@ -280,7 +195,7 @@ class TPBMOEngine:
             self.mode[idx] = new_mode
             mate[idx[has]] = idx[m[has]]
 
-            # Variable territory radius (2014 perching paper)
+            # Adaptive territory radius
             n_own = S.sum(axis=1)
             self.r[idx] = np.clip(
                 np.where(
@@ -415,7 +330,7 @@ class TPBMOEngine:
         return self.P[mask].copy()
 
 
-# ================================================== Fast Benchmark Simulation
+# ===================================================== Fast TP-BMO Simulation
 @dataclass
 class Benchmark:
     name: str
@@ -424,7 +339,7 @@ class Benchmark:
     hi: np.ndarray
     peaks: np.ndarray
     eps: float
-    bmo: dict = field(default_factory=dict)
+    params: dict = field(default_factory=dict)
 
     @property
     def dim(self) -> int:
@@ -457,26 +372,10 @@ class Tracker:
             self.win.append(Xn.copy())
 
 
-def bmo_sim(bench: Benchmark, N: int, T: int, rng: np.random.Generator,
-            step: float, b1: float, b2: float) -> Dict:
-    tr = Tracker(bench, T)
-    X = bench.lo + (bench.hi - bench.lo) * rng.random((N, bench.dim))
-    eng = BMOEngine(N, bench.lo, bench.hi, step=step, b1=b1, b2=b2)
-    t0 = time.perf_counter()
-    for t in range(T):
-        res = eng.compute_targets(X, bench.f(X))
-        Xn = res["targets"]
-        tr.step(t, Xn, X, res["msgs_total"], res["msgs_total"], N)
-        X = Xn
-    return dict(X=X, tr=tr, secs=time.perf_counter() - t0, sources=None,
-                candidates=None, final_modes=eng.mode.copy())
-
-
 def tp_bmo_sim(bench: Benchmark, N: int, T: int, rng: np.random.Generator,
                step: float, b1: float, b2: float, **kwargs) -> Dict:
     tr = Tracker(bench, T)
     X = bench.lo + (bench.hi - bench.lo) * rng.random((N, bench.dim))
-    # Consume same random draw as bmo_sim -> pass a fresh seeded rng for headings
     eng = TPBMOEngine(
         N, bench.lo, bench.hi, arena_width=bench.width,
         step=step, b1=b1, b2=b2,
@@ -514,6 +413,7 @@ def evaluate(res: Dict, bench: Benchmark, N: int) -> Dict:
 
     J = np.stack([Xw[cKDTree(Xw).query(peaks)[1]] for Xw in tr.win])
     jit = np.sqrt(((J - J.mean(0)) ** 2).sum(-1).mean(0))
+    S = res["sources"]
     out = dict(
         PR=float(found.mean()),
         T50=first(0.5),
@@ -527,23 +427,21 @@ def evaluate(res: Dict, bench: Benchmark, N: int) -> Dict:
         secs=res["secs"],
         dist=tr.dist / N / bench.width,
         pr_t=pr,
+        n_declared=len(S),
+        n_candidates=len(res["candidates"]),
+        landed_frac=float((res["final_modes"] == LANDED).mean()),
     )
-    if res["sources"] is not None:
-        S = res["sources"]
-        out["n_declared"] = len(S)
-        out["n_candidates"] = len(res["candidates"])
-        if len(S):
-            dd, ii = cKDTree(peaks).query(S)
-            hit = dd <= eps
-            uniq = len(set(ii[hit]))
-            out.update(
-                true_src=uniq,
-                dup_src=int(hit.sum() - uniq),
-                false_src=int((~hit).sum()),
-                src_err=float(dd[hit].mean()) if hit.any() else np.nan,
-                src_recall=uniq / P_,
-            )
-        else:
-            out.update(true_src=0, dup_src=0, false_src=0, src_err=np.nan, src_recall=0.0)
-        out["landed_frac"] = float((res["final_modes"] == LANDED).mean())
+    if len(S):
+        dd, ii = cKDTree(peaks).query(S)
+        hit = dd <= eps
+        uniq = len(set(ii[hit]))
+        out.update(
+            true_src=uniq,
+            dup_src=int(hit.sum() - uniq),
+            false_src=int((~hit).sum()),
+            src_err=float(dd[hit].mean()) if hit.any() else np.nan,
+            src_recall=uniq / P_,
+        )
+    else:
+        out.update(true_src=0, dup_src=0, false_src=0, src_err=np.nan, src_recall=0.0)
     return out

@@ -1,4 +1,4 @@
-# TP-BMO & BMO 6x6 m Gazebo Harmonic Scenario Configuration
+# TP-BMO 6x6 m Gazebo Harmonic Scenario Configuration
 arena:
   half_width: 3.0       # [-3.0, 3.0]^2 -> 6m x 6m arena
   width: 6.0
@@ -38,7 +38,7 @@ scenarios:
       step: 0.22
       b1: 0.0
       b2: 1.0
-      r0_frac: 0.25      # r0 = 1.50 m (matches TP-wide for 1 source)
+      r0_frac: 0.25      # r0 = 1.50 m
       rmax_frac: 1.00    # rmax = 6.00 m
       theta: 2
       c_r: 0.30
@@ -48,10 +48,6 @@ scenarios:
       sig_min_frac: 0.02 # 0.0044 m landing precision threshold
       retire_after: 3
       tumble: 0.30
-    bmo:
-      step: 0.22
-      b1: 0.0
-      b2: 1.0
 
   dual:
     description: "6x6 m arena, 2 separated Lorentzian light sources (A & B)"
@@ -81,7 +77,3 @@ scenarios:
       sig_min_frac: 0.02
       retire_after: 3
       tumble: 0.30
-    bmo:
-      step: 0.22
-      b1: 0.0
-      b2: 1.0

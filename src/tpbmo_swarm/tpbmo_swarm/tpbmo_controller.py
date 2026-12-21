@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Closed-loop ROS 2 Jazzy controller for 6 TurtleBots running TP-BMO or BMO in Gazebo Harmonic.
+"""Closed-loop ROS 2 Jazzy controller for 6 TurtleBots running TP-BMO in Gazebo Harmonic.
 
 Subscribes per robot (bridged from Gazebo Harmonic):
   /<robot>/light_intensity  (std_msgs/msg/Float64)   <- custom C++ LightIntensityPlugin
@@ -32,7 +32,6 @@ from std_msgs.msg import Float64, String
 import yaml
 
 from tpbmo_swarm.tpbmo_math import (
-    BMOEngine,
     LANDED,
     MODE_NAMES,
     SOURCE,
@@ -76,7 +75,6 @@ class TPBMOController(Node):
 
         self.declare_parameter('config_file', '')
         self.declare_parameter('scenario', 'single')
-        self.declare_parameter('algorithm', 'tpbmo')
         self.declare_parameter('max_iters', 110)
         self.declare_parameter('seed', 42)
         self.declare_parameter('log_dir', '/home/siddhardha/Music/TP_BMO_WS/results/latest')
@@ -92,7 +90,6 @@ class TPBMOController(Node):
 
         cfg_path = self.get_parameter('config_file').get_parameter_value().string_value
         self.scenario_name = self.get_parameter('scenario').get_parameter_value().string_value
-        self.algorithm = self.get_parameter('algorithm').get_parameter_value().string_value.lower()
         self.max_iters = int(self.get_parameter('max_iters').get_parameter_value().integer_value)
         self.seed = int(self.get_parameter('seed').get_parameter_value().integer_value)
         self.log_dir = Path(self.get_parameter('log_dir').get_parameter_value().string_value)
@@ -133,51 +130,35 @@ class TPBMOController(Node):
             RobotState(i, name, self.spawn_poses[i]) for i, name in enumerate(self.robot_names)
         ]
 
-        # Build algorithm engine
-        if self.algorithm == 'tpbmo':
-            p = dict(scen_cfg['tpbmo'])
-            if r0_ovr > 0:
-                p['r0_frac'] = r0_ovr
-            if rmax_ovr > 0:
-                p['rmax_frac'] = rmax_ovr
-            if step_ovr > 0:
-                p['step'] = step_ovr
-            self.alg_params = p
-            self.engine = TPBMOEngine(
-                n_robots=self.N,
-                lo=self.lo,
-                hi=self.hi,
-                arena_width=self.arena_w,
-                step=p['step'],
-                b1=p['b1'],
-                b2=p['b2'],
-                r0_frac=p['r0_frac'],
-                rmax_frac=p['rmax_frac'],
-                theta=p['theta'],
-                c_r=p['c_r'],
-                K=p['K'],
-                grow=p['grow'],
-                shrink=p['shrink'],
-                sig_min_frac=p['sig_min_frac'],
-                retire_after=p['retire_after'],
-                tumble=p['tumble'],
-                seed=self.seed,
-            )
-        elif self.algorithm == 'bmo':
-            p = dict(scen_cfg['bmo'])
-            if step_ovr > 0:
-                p['step'] = step_ovr
-            self.alg_params = p
-            self.engine = BMOEngine(
-                n_robots=self.N,
-                lo=self.lo,
-                hi=self.hi,
-                step=p['step'],
-                b1=p['b1'],
-                b2=p['b2'],
-            )
-        else:
-            raise ValueError(f"Unknown algorithm: {self.algorithm}")
+        # Build TP-BMO engine
+        p = dict(scen_cfg['tpbmo'])
+        if r0_ovr > 0:
+            p['r0_frac'] = r0_ovr
+        if rmax_ovr > 0:
+            p['rmax_frac'] = rmax_ovr
+        if step_ovr > 0:
+            p['step'] = step_ovr
+        self.alg_params = p
+        self.engine = TPBMOEngine(
+            n_robots=self.N,
+            lo=self.lo,
+            hi=self.hi,
+            arena_width=self.arena_w,
+            step=p['step'],
+            b1=p['b1'],
+            b2=p['b2'],
+            r0_frac=p['r0_frac'],
+            rmax_frac=p['rmax_frac'],
+            theta=p['theta'],
+            c_r=p['c_r'],
+            K=p['K'],
+            grow=p['grow'],
+            shrink=p['shrink'],
+            sig_min_frac=p['sig_min_frac'],
+            retire_after=p['retire_after'],
+            tumble=p['tumble'],
+            seed=self.seed,
+        )
 
         # ROS 2 publishers & subscribers
         qos_sensor = QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
@@ -273,7 +254,7 @@ class TPBMOController(Node):
 
         self.timer = self.create_timer(0.02, self._tick)
         self.get_logger().info(
-            f'TP-BMO Controller started: algo={self.algorithm}, scenario={self.scenario_name}, '
+            f'TP-BMO Controller started: scenario={self.scenario_name}, '
             f'N={self.N}, max_iters={self.max_iters}, log_dir={self.log_dir}'
         )
 
@@ -541,7 +522,7 @@ class TPBMOController(Node):
         landed_frac = float(np.mean(final_modes == LANDED))
 
         meta = {
-            'algorithm': self.algorithm,
+            'algorithm': 'tpbmo',
             'scenario': self.scenario_name,
             'arena_width': self.arena_w,
             'n_robots': self.N,
@@ -586,7 +567,7 @@ class TPBMOController(Node):
             fp.close()
 
         self.get_logger().info(
-            f'=== COMPLETE [{self.algorithm.upper()} | {self.scenario_name}] === '
+            f'=== COMPLETE [TP-BMO | {self.scenario_name}] === '
             f'iters={self.iteration}, found={meta["peaks_found_final"]}/{meta["peaks_total"]}, '
             f'mean_err={meta["mean_final_peak_error_m"]:.5f}m, '
             f'msgs/bot/it={meta["msgs_per_robot_per_iter"]:.3f}, '
@@ -631,7 +612,7 @@ class TPBMOController(Node):
                     f'roles={[MODE_NAMES[int(m)][0].upper() for m in res["mode"]]}'
                 )
 
-            if self.algorithm == 'tpbmo' and np.all(res['mode'] == LANDED):
+            if np.all(res['mode'] == LANDED):
                 self.all_landed_streak += 1
             else:
                 self.all_landed_streak = 0

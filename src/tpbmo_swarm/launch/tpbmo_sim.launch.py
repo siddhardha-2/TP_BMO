@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Launch Gazebo Harmonic 6x6 m arena, spawn 6 TurtleBots with LightIntensityPlugin,
-bridge ROS 2 <-> Gazebo topics, and run the TP-BMO or BMO controller.
+bridge ROS 2 <-> Gazebo topics, and run the TP-BMO controller.
 """
 
 from __future__ import annotations
@@ -36,7 +36,6 @@ def _render_xacro(xacro_path: str, mappings: dict) -> str:
 
 def _launch_setup(context, *args, **kwargs):
     scenario = LaunchConfiguration('scenario').perform(context)
-    algorithm = LaunchConfiguration('algorithm').perform(context)
     headless = LaunchConfiguration('headless').perform(context).lower() == 'true'
     fast_sim = LaunchConfiguration('fast_sim').perform(context).lower() == 'true'
     max_iters = int(LaunchConfiguration('max_iters').perform(context))
@@ -61,7 +60,7 @@ def _launch_setup(context, *args, **kwargs):
     s1 = sources[0]
     s2 = sources[1] if len(sources) > 1 else {'x': -1.3, 'y': -1.1, 'intensity': 0.85, 'scale_a': 0.55}
 
-    tmp_dir = Path(tempfile.mkdtemp(prefix=f'tpbmo_{scenario}_{algorithm}_'))
+    tmp_dir = Path(tempfile.mkdtemp(prefix=f'tpbmo_{scenario}_'))
 
     # Render world SDF
     world_xacro = os.path.join(desc_share, 'worlds', 'arena_6x6.sdf.xacro')
@@ -167,7 +166,6 @@ def _launch_setup(context, *args, **kwargs):
             'use_sim_time': True,
             'config_file': cfg_file,
             'scenario': scenario,
-            'algorithm': algorithm,
             'max_iters': max_iters,
             'seed': seed,
             'log_dir': log_dir,
@@ -201,14 +199,12 @@ def generate_launch_description() -> LaunchDescription:
     return LaunchDescription([
         DeclareLaunchArgument('scenario', default_value='single',
                               description='World scenario: single or dual'),
-        DeclareLaunchArgument('algorithm', default_value='tpbmo',
-                              description='Algorithm: tpbmo or bmo'),
         DeclareLaunchArgument('headless', default_value='false',
                               description='Run Gazebo Harmonic server headless (-s)'),
         DeclareLaunchArgument('fast_sim', default_value='false',
                               description='Run physics unthrottled (real_time_update_rate=0)'),
         DeclareLaunchArgument('max_iters', default_value='100',
-                              description='Maximum TP-BMO/BMO iterations'),
+                              description='Maximum TP-BMO iterations'),
         DeclareLaunchArgument('seed', default_value='42',
                               description='Random seed'),
         DeclareLaunchArgument('log_dir', default_value='/home/siddhardha/Music/TP_BMO_WS/results/latest',
