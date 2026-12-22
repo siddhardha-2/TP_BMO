@@ -1,6 +1,6 @@
 # TP-BMO Multi-TurtleBot Light Source Localization (ROS 2 Jazzy + Gazebo Harmonic)
 
-A complete **ROS 2 Jazzy** and **Gazebo Harmonic 8.11** workspace implementing **TP-BMO** (Territorial Perching Butterfly Mating Optimization) in a **6 × 6 m** walled arena, including:
+A complete **ROS 2 Jazzy**  &and **Gazebo Harmonic 8.11** workspace implementing **TP-BMO** (Territorial Perching Butterfly Mating Optimization) in a **6 × 6 m** walled arena, including:
 - Custom C++ Gazebo Harmonic LDR Light Intensity Sensor plugin (`liblight_intensity_plugin.so`)
 - Custom C++ Gazebo Harmonic Swarm Visualizer plugin (`libswarm_visualizer_plugin.so`) with **animated expanding/shrinking territory circles**, dashed `2·R_c` shadow rings, directional `FOLLOW → l-mate` arrows, color-coded 3D role orbs, and crisp Ogre2-compatible floating 3D phase labels
 - Separate standalone worlds (`arena_6x6_single.sdf`, `arena_6x6_dual.sdf`) and separate launch files (`single_source.launch.py`, `dual_source.launch.py`)

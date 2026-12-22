@@ -42,7 +42,7 @@
         <scene>scene</scene>
         <ambient_light>0.4 0.4 0.45</ambient_light>
         <background_color>0.12 0.13 0.18</background_color>
-        <camera_pose>0 -5.6 7.4 0 0.89 1.5708</camera_pose>
+        <camera_pose>1.05 -4.95 9.25 0 1.07 1.5708</camera_pose>
         <camera_clip>
           <near>0.1</near>
           <far>100</far>
@@ -112,7 +112,28 @@
         <real_time_factor>true</real_time_factor>
         <iterations>true</iterations>
       </plugin>
-      <plugin filename="EntityTree" name="Entity tree"/>
+      <plugin filename="VideoRecorder" name="Video recorder">
+        <gz-gui>
+          <property key="resizable" type="bool">false</property>
+          <property key="width" type="double">210</property>
+          <property key="height" type="double">46</property>
+          <property key="x" type="double">135</property>
+          <property key="y" type="double">0</property>
+          <property key="z" type="double">1</property>
+          <property key="state" type="string">floating</property>
+          <property key="showTitleBar" type="bool">false</property>
+          <anchors target="3D View">
+            <line own="left" target="left"/>
+            <line own="bottom" target="bottom"/>
+          </anchors>
+        </gz-gui>
+        <start>false</start>
+        <record_video>
+          <use_sim_time>true</use_sim_time>
+          <lockstep>false</lockstep>
+          <bitrate>4000000</bitrate>
+        </record_video>
+      </plugin>
     </gui>
 
     <scene>

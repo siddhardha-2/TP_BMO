@@ -77,27 +77,27 @@
   },
   "noise_stddev": 0.0,
   "seed": 42,
-  "iterations_run": 52,
-  "sim_elapsed_sec": 204.08,
-  "peaks_found_final": 1,
+  "iterations_run": 53,
+  "sim_elapsed_sec": 232.04,
+  "peaks_found_final": 2,
   "peaks_total": 2,
-  "peaks_found_frac": 0.5,
+  "peaks_found_frac": 1.0,
   "peak_first_found_iter": {
-    "0": 16,
-    "1": 20
+    "0": 17,
+    "1": 24
   },
   "final_peak_errors_m": [
-    0.134468,
-    0.070671
+    0.04949,
+    0.062461
   ],
-  "mean_final_peak_error_m": 0.102569,
+  "mean_final_peak_error_m": 0.055975,
   "estimate_jitter_last20": 0.0,
-  "msgs_total": 170,
-  "msgs_per_robot_per_iter": 0.5346,
-  "total_sensor_readings": 194,
-  "total_distance_m": 44.666,
-  "mean_distance_per_robot_m": 7.4443,
-  "mean_distance_arena_widths": 1.2407,
+  "msgs_total": 148,
+  "msgs_per_robot_per_iter": 0.4568,
+  "total_sensor_readings": 208,
+  "total_distance_m": 47.6797,
+  "mean_distance_per_robot_m": 7.9466,
+  "mean_distance_arena_widths": 1.3244,
   "landed_frac": 1.0,
   "declared_sources": {
     "count": 2,
@@ -106,14 +106,14 @@
     "false": 0,
     "coords": [
       [
-        -1.342245,
-        -1.056572
+        -1.301924,
+        -1.076446
       ],
       [
-        1.438131,
-        1.223707
+        1.375329,
+        1.162116
       ]
     ],
-    "mean_true_error_m": 0.052743
+    "mean_true_error_m": 0.034421
   }
 }

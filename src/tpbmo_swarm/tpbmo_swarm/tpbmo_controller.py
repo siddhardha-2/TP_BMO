@@ -328,8 +328,24 @@ class TPBMOController(Node):
                 f"{int(stable[i])}|{self.engine.K}|{int(turned[i])}|{self.engine.retire_after}|"
                 f"{float(sig[i]):.4f}|{self.engine.Rc:.4f}|{mx:.4f}|{my:.4f}"
             )
+        X = self._positions()
+        eval_pts = list(X)
+        decl_pts = self.engine.landed_sources()
+        if len(decl_pts):
+            eval_pts.extend(decl_pts)
+        eval_arr = np.asarray(eval_pts, dtype=float)
+        peak_dists = np.min(
+            np.linalg.norm(self.peaks[:, None, :] - eval_arr[None, :, :], axis=2), axis=1
+        )
+        found_cnt = int(np.sum(peak_dists <= self.eps))
+        landed_cnt = int(np.sum(modes == LANDED))
+        best_err = float(np.min(peak_dists))
+        hud = (
+            f"#{self.iteration}|{self.max_iters}|{found_cnt}|{len(self.peaks)}|"
+            f"{landed_cnt}|{self.N}|{int(res['msgs_total'])}|{best_err:.4f}"
+        )
         msg = String()
-        msg.data = ';'.join(parts)
+        msg.data = ';'.join(parts) + hud
         self.viz_pub.publish(msg)
 
     def _log_iteration(self, sim_t: float, res: Dict, X: np.ndarray, fx: np.ndarray) -> None:
@@ -352,9 +368,14 @@ class TPBMOController(Node):
         dist_robot_peak = np.min(
             np.linalg.norm(X[:, None, :] - self.peaks[None, :, :], axis=2), axis=1
         )
-        # Distances from each true peak to nearest robot
+        # Distances from each true peak to nearest robot (or finalized source perch P[i])
+        eval_pts = list(X)
+        decl_pts = self.engine.landed_sources()
+        if len(decl_pts):
+            eval_pts.extend(decl_pts)
+        eval_arr = np.asarray(eval_pts, dtype=float)
         peak_dists = np.min(
-            np.linalg.norm(self.peaks[:, None, :] - X[None, :, :], axis=2), axis=1
+            np.linalg.norm(self.peaks[:, None, :] - eval_arr[None, :, :], axis=2), axis=1
         )
         self.peak_dist_history.append(peak_dists.copy())
         found_mask = peak_dists <= self.eps
@@ -444,10 +465,12 @@ class TPBMOController(Node):
         all_done = True
         X = self._positions()
         modes = self.last_res['mode'] if self.last_res is not None else np.zeros(self.N, int)
+        is_src = self.last_res['is_src'] if self.last_res is not None else np.zeros(self.N, bool)
 
         for i, r in enumerate(self.robots):
             cmd = Twist()
-            if modes[i] == LANDED or self.step_lengths[i] < 1e-4:
+            # Allow a newly landed SOURCE robot to finish driving back onto its best perch P[i]
+            if self.step_lengths[i] < 1e-4 or (modes[i] == LANDED and not is_src[i]):
                 self.cmd_pubs[i].publish(cmd)
                 continue
 

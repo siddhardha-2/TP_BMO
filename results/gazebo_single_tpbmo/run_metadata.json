@@ -53,24 +53,24 @@
   "noise_stddev": 0.0,
   "seed": 42,
   "iterations_run": 65,
-  "sim_elapsed_sec": 255.4,
-  "peaks_found_final": 0,
+  "sim_elapsed_sec": 232.54,
+  "peaks_found_final": 1,
   "peaks_total": 1,
-  "peaks_found_frac": 0.0,
+  "peaks_found_frac": 1.0,
   "peak_first_found_iter": {
     "0": 24
   },
   "final_peak_errors_m": [
-    0.136128
+    0.041105
   ],
-  "mean_final_peak_error_m": 0.136128,
+  "mean_final_peak_error_m": 0.041105,
   "estimate_jitter_last20": 0.0,
-  "msgs_total": 79,
-  "msgs_per_robot_per_iter": 0.399,
-  "total_sensor_readings": 132,
-  "total_distance_m": 30.3656,
-  "mean_distance_per_robot_m": 10.1219,
-  "mean_distance_arena_widths": 1.687,
+  "msgs_total": 75,
+  "msgs_per_robot_per_iter": 0.3788,
+  "total_sensor_readings": 131,
+  "total_distance_m": 30.3191,
+  "mean_distance_per_robot_m": 10.1064,
+  "mean_distance_arena_widths": 1.6844,
   "landed_frac": 0.6667,
   "declared_sources": {
     "count": 1,
@@ -79,10 +79,10 @@
     "false": 0,
     "coords": [
       [
-        1.168936,
-        0.796989
+        1.167554,
+        0.806151
       ]
     ],
-    "mean_true_error_m": 0.031209
+    "mean_true_error_m": 0.033024
   }
 }
