@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Launch the SINGLE-SOURCE 6x6 m Gazebo Harmonic world (arena_6x6_single.sdf)
-with 6 TurtleBots running TP-BMO.
+with 3 TurtleBots running TP-BMO.
 """
 
 from __future__ import annotations
@@ -23,8 +23,10 @@ def generate_launch_description() -> LaunchDescription:
                               description='Run Gazebo Harmonic server headless (-s)'),
         DeclareLaunchArgument('fast_sim', default_value='false',
                               description='Run physics unthrottled (real_time_update_rate=0)'),
-        DeclareLaunchArgument('max_iters', default_value='100',
+        DeclareLaunchArgument('max_iters', default_value='65',
                               description='Maximum TP-BMO iterations'),
+        DeclareLaunchArgument('n_robots', default_value='3',
+                              description='Number of TurtleBots to spawn'),
         DeclareLaunchArgument('seed', default_value='42',
                               description='Random seed'),
         DeclareLaunchArgument(
@@ -38,6 +40,7 @@ def generate_launch_description() -> LaunchDescription:
             PythonLaunchDescriptionSource(launch_file),
             launch_arguments={
                 'scenario': 'single',
+                'n_robots': LaunchConfiguration('n_robots'),
                 'headless': LaunchConfiguration('headless'),
                 'fast_sim': LaunchConfiguration('fast_sim'),
                 'max_iters': LaunchConfiguration('max_iters'),

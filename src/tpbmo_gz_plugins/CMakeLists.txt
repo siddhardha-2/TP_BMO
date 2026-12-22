@@ -36,7 +36,20 @@ target_link_libraries(light_intensity_plugin
   sdformat14::sdformat14
 )
 
-install(TARGETS light_intensity_plugin
+add_library(swarm_visualizer_plugin SHARED
+  src/swarm_visualizer_plugin.cpp
+)
+
+target_link_libraries(swarm_visualizer_plugin
+  gz-sim8::gz-sim8
+  gz-plugin2::gz-plugin2
+  gz-transport13::gz-transport13
+  gz-msgs10::gz-msgs10
+  gz-common5::gz-common5
+  sdformat14::sdformat14
+)
+
+install(TARGETS light_intensity_plugin swarm_visualizer_plugin
   LIBRARY DESTINATION lib/${PROJECT_NAME}
   ARCHIVE DESTINATION lib/${PROJECT_NAME}
   RUNTIME DESTINATION bin

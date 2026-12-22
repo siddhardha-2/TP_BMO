@@ -421,31 +421,35 @@ def main():
     tests_json = base / 'tpbmo_tests.json'
 
     if (single_tp / 'run_metadata.json').exists():
+        ms = _load_json(single_tp / 'run_metadata.json')
+        ns = ms['n_robots']
         plot_arena_trajectories(single_tp, figs / '01_gazebo_single_trajectories.png',
-                                '(Single Source, TP-BMO)')
+                                f'(Single Source, {ns} TurtleBots, TP-BMO)')
         plot_convergence(single_tp, figs / '02_gazebo_single_convergence.png',
-                         '(Single Source, 6 TurtleBots)')
+                         f'(Single Source, {ns} TurtleBots)')
         plot_roles_and_territory(single_tp, figs / '03_gazebo_single_roles_territory.png',
-                                 '(Single Source, TP-BMO)')
+                                 f'(Single Source, {ns} TurtleBots, TP-BMO)')
         plot_step_snapshots(single_tp, figs / '04_gazebo_single_snapshots.png',
-                            '(Single Source)')
+                            f'(Single Source, {ns} TurtleBots)')
         plot_movement_stats(single_tp, figs / '05_gazebo_single_movement_stats.png',
-                            '(Single Source, 6 TurtleBots)')
+                            f'(Single Source, {ns} TurtleBots)')
 
     if tests_json.exists():
         plot_tpbmo_multimodal_tests(tests_json, figs / '06_tpbmo_multimodal_tests.png')
 
     if (dual_tp / 'run_metadata.json').exists():
+        md = _load_json(dual_tp / 'run_metadata.json')
+        nd = md['n_robots']
         plot_arena_trajectories(dual_tp, figs / '07_gazebo_dual_trajectories.png',
-                                '(Dual Source A & B, TP-BMO)')
+                                f'(Dual Source A & B, {nd} TurtleBots, TP-BMO)')
         plot_convergence(dual_tp, figs / '08_gazebo_dual_convergence.png',
-                         '(Dual Source A & B, 6 TurtleBots)')
+                         f'(Dual Source A & B, {nd} TurtleBots)')
         plot_roles_and_territory(dual_tp, figs / '09_gazebo_dual_roles_territory.png',
-                                 '(Dual Source A & B, TP-BMO)')
+                                 f'(Dual Source A & B, {nd} TurtleBots, TP-BMO)')
         plot_step_snapshots(dual_tp, figs / '10_gazebo_dual_snapshots.png',
-                            '(Dual Source A & B)')
+                            f'(Dual Source A & B, {nd} TurtleBots)')
         plot_movement_stats(dual_tp, figs / '11_gazebo_dual_movement_stats.png',
-                            '(Dual Source A & B, 6 TurtleBots)')
+                            f'(Dual Source A & B, {nd} TurtleBots)')
 
     print(f'All TP-BMO plots saved to {figs}')
 

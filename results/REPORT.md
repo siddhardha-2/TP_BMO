@@ -49,79 +49,55 @@ Every phase implements TP-BMO:
 
 ---
 
-## 3. Gazebo Harmonic 6 × 6 m Single-Source Experiment (6 TurtleBots)
+## 3. Gazebo Harmonic 6 × 6 m Single-Source Experiment (3 TurtleBots)
 
 **Log directory:** `results/gazebo_single_tpbmo/`  
+**World:** `src/tpbmo_description/worlds/arena_6x6_single.sdf`  
 **Source:** `source_A` at `(1.20, 0.80)`, `I₀ = 1.0`, `a = 0.50`, capture radius `ε = 0.10 m`  
-**TP-BMO parameters:** `B_s = 0.22 m`, `b₁ = 0.0`, `b₂ = 1.0`, `r₀ = 1.50 m` (`0.25 W`), `r_max = 6.00 m`, `θ = 2`, `c_r = 0.30`, `K = 5`, `σ_min = 0.0044 m`
+**TP-BMO parameters:** `B_s = 0.28 m`, `b₁ = 0.0`, `b₂ = 1.0`, `r₀ = 1.50 m` (`0.25 W`), `r_max = 6.00 m`, `θ = 2`, `c_r = 0.30`, `K = 3`, `grow = 1.0`, `shrink = 0.35`, `sig_min_frac = 0.14`, `retire_after = 2`
 
 ### Overall Results
 | Metric | Value |
 |---|---:|
-| Iterations run | 100 |
-| Simulated elapsed time | 471.64 s |
-| Sources localized (within `ε = 0.10 m`) | **1 / 1 (100%)** |
-| First iteration reaching `ε = 0.10 m` | **Iteration 28** |
-| Final peak distance error | **0.002085 m (2.09 mm)** |
-| Max light intensity sensed | **0.999983** (≈ 1.0000) |
-| Declared (landed) sources | **1 true / 0 duplicate / 0 false** |
-| Landed source coordinate | **`(1.197963, 0.801083)`** (error **2.31 mm**) |
-| Estimate jitter (last 20% of iterations) | 0.011605 m |
-| Total UV/beacon messages | 721 |
-| **Messages per robot per iteration** | **1.1898** |
-| Total sensor readings | 605 |
-| Mean distance driven per robot | 16.54 m (2.76 arena widths) |
+| Robots spawned | **3** (`tb_0`, `tb_1`, `tb_2`) |
+| Iterations run / sim time | 65 / 255.40 s |
+| First iteration reaching `ε = 0.10 m` | **Iteration 24** |
+| **Declared (landed) sources** | **`1` true / `0` duplicate / `0` false** |
+| **Declared source coordinate** | **`(1.168936, 0.796989)`** (error **`0.031209 m` / 3.12 cm**) |
+| Final robot resting distance to peak | `0.136128 m` |
+| **Estimate jitter (last 20% of iterations)** | **`0.0`** |
+| Total UV/beacon messages | 79 |
+| **Messages per robot per iteration** | **`0.3990`** |
+| Total sensor readings | 132 |
+| Mean distance driven per robot | 10.12 m (1.69 arena widths) |
+| Landed robots at end | **2 / 3 (66.7%)** |
 
-### Per-TurtleBot Movement Log Summary
-| Robot | Start `(x, y)` | Final `(x, y)` | Final Light `f(x)` | Final Role | Source? | Distance (m) | Total Msgs Recv | Final Dist to Peak (m) |
-|---|---|---|---|---|---|---:|---:|---:|
-| `tb_0` | `(-2.10, -1.60)` | `(-0.338, -1.086)` | 0.040483 | `leave` | No | 19.85 | 162 | 2.434 |
-| `tb_1` | `(-1.85, +1.45)` | `(-1.626, +1.152)` | 0.029906 | `source` | Yes (candidate) | 17.71 | 165 | 2.848 |
-| `tb_2` | `(+0.15, -2.05)` | `(+1.185, -2.248)` | 0.026210 | `search` | No | 17.24 | 64 | 3.048 |
-| `tb_3` | `(-0.45, +0.35)` | `(-2.285, +1.916)` | 0.018324 | `leave` | No | 17.22 | 204 | 3.660 |
-| **`tb_4`** | **`(+2.10, -1.35)`** | **`(+1.198, +0.801)`** | **0.999983** | **`landed`** | **Yes (true)** | **9.86** | **11** | **0.002085** |
-| `tb_5` | `(+1.85, +2.10)` | `(+1.458, -2.073)` | 0.029179 | `leave` | No | 17.36 | 115 | 2.884 |
-
-Full per-iteration CSV logs are stored in:
-- `results/gazebo_single_tpbmo/robot_movements.csv` (all 6 robots combined)
-- `results/gazebo_single_tpbmo/tb_0_log.csv` … `tb_5_log.csv` (individual robot logs)
-- `results/gazebo_single_tpbmo/iterations_summary.csv`
-- `results/gazebo_single_tpbmo/declared_sources.csv`
-- `results/gazebo_single_tpbmo/run_metadata.json`
+*(Individual CSV logs: `results/gazebo_single_tpbmo/robot_movements.csv`, `tb_0_log.csv`–`tb_2_log.csv`, `iterations_summary.csv`, `declared_sources.csv`, `run_metadata.json`.)*
 
 ---
 
-## 4. Gazebo Harmonic 6 × 6 m Dual-Source Experiment (6 TurtleBots, Live GUI)
+## 4. Gazebo Harmonic 6 × 6 m Dual-Source Experiment (6 TurtleBots)
 
 **Log directory:** `results/gazebo_dual_tpbmo/`  
+**World:** `src/tpbmo_description/worlds/arena_6x6_dual.sdf`  
 **Sources:** `source_A` at `(1.40, 1.20)` (`I₀ = 1.0, a = 0.55`) and `source_B` at `(-1.30, -1.10)` (`I₀ = 0.85, a = 0.55`), capture radius `ε = 0.12 m`  
-**TP-BMO parameters:** `B_s = 0.22 m`, `r₀ = 1.32 m` (`0.22 W`), `r_max = 2.16 m` (`0.36 W`), `θ = 2`, `c_r = 0.30`, `K = 5`, `σ_min = 0.0044 m`
+**TP-BMO parameters:** `B_s = 0.28 m`, `r₀ = 1.32 m` (`0.22 W`), `r_max = 2.16 m` (`0.36 W`), `θ = 2`, `c_r = 0.30`, `K = 3`, `grow = 1.0`, `shrink = 0.35`, `sig_min_frac = 0.14`, `retire_after = 2`
 
 | Metric | Value |
 |---|---:|
-| Iterations run | 120 |
-| Simulated elapsed time | 620.36 s |
-| Sources localized (within `ε = 0.12 m`) | **2 / 2 (100%)** |
-| First iteration reaching each peak | Source B: **it 15**, Source A: **it 24** |
-| Final error — Source A (`tb_5`) | **0.004745 m (4.7 mm)** |
-| Final error — Source B (`tb_0`) | **0.016609 m (16.6 mm)** |
-| Mean final peak error (both sources) | **0.010677 m (10.7 mm)** |
-| Total UV/beacon messages | 602 |
-| **Messages per robot per iteration** | **0.8292** |
-| Landed (retired spares) | **2 / 6 (33.3%)** (`tb_1`, `tb_3`) |
-| Mean distance driven per robot | 10.87 m (1.81 arena widths) |
-
-> **Note on landing status:** At iteration 120, both `tb_0` and `tb_5` had locked onto their respective peaks (4.7 mm and 16.6 mm) and were still executing fine-scale compass probing (`source` mode) rather than having finalized `σ < 0.0044 m` (`landed` mode), while `tb_1` and `tb_3` cleanly retired (`landed`) after 3 turn-aways.
-
-### Per-TurtleBot Movement Log Summary (Dual Source)
-| Robot | Start `(x, y)` | Final `(x, y)` | Final Light `f(x)` | Final Role | Source? | Distance (m) | Total Msgs Recv | Final Dist to Peak (m) |
-|---|---|---|---|---|---|---:|---:|---:|
-| **`tb_0`** | `(-2.10, -1.60)` | **`(-1.308, -1.114)`** | **0.872506** | `source` | **Yes (Source B)** | 12.06 | **5** | **0.016609** |
-| `tb_1` | `(-1.85, +1.45)` | `(-0.201, -0.844)` | 0.206157 | `landed` (retired) | No | 9.13 | 66 | 1.128 |
-| `tb_2` | `(+0.15, -2.05)` | `(+0.115, -0.719)` | 0.158659 | `leave` | No | 7.83 | 217 | 1.465 |
-| `tb_3` | `(-0.45, +0.35)` | `(+0.201, +1.342)` | 0.202014 | `landed` (retired) | No | 13.03 | 115 | 1.207 |
-| `tb_4` | `(+2.10, -1.35)` | `(+0.249, -0.640)` | 0.148572 | `leave` | No | 6.81 | 199 | 1.616 |
-| **`tb_5`** | `(+1.85, +2.10)` | **`(+1.401, +1.205)`** | **1.019844** | `source` | **Yes (Source A)** | 16.35 | **0** | **0.004745** |
+| Robots spawned | **6** (`tb_0`–`tb_5`) |
+| **Iterations run / sim time** | **`52` / `204.08 s`** (early stop: all landed!) |
+| First iteration reaching each peak | Source A: **it 16**, Source B: **it 20** |
+| **Declared (landed) sources** | **`2` true / `0` duplicate / `0` false** |
+| **Declared coordinates** | `B`: **`(-1.342245, -1.056572)`**, `A`: **`(1.438131, 1.223707)`** |
+| **Mean declared source error** | **`0.052743 m` (5.27 cm)** |
+| Final robot resting distances | Source A: `0.134 m`, Source B: `0.071 m` (mean `0.103 m`) |
+| **Estimate jitter (last 20% of iterations)** | **`0.0`** |
+| Total UV/beacon messages | 170 |
+| **Messages per robot per iteration** | **`0.5346`** |
+| Total sensor readings | 194 |
+| Mean distance driven per robot | 7.44 m (1.24 arena widths) |
+| **Landed robots at end** | **`6 / 6 (100.0%)`** |
 
 ---
 

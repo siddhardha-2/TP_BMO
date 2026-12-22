@@ -61,50 +61,59 @@
   ],
   "eps": 0.12,
   "params": {
-    "step": 0.22,
+    "step": 0.28,
     "b1": 0.0,
     "b2": 1.0,
     "r0_frac": 0.22,
     "rmax_frac": 0.36,
     "theta": 2,
     "c_r": 0.3,
-    "K": 5,
-    "grow": 2.0,
-    "shrink": 0.5,
-    "sig_min_frac": 0.02,
-    "retire_after": 3,
+    "K": 3,
+    "grow": 1.0,
+    "shrink": 0.35,
+    "sig_min_frac": 0.14,
+    "retire_after": 2,
     "tumble": 0.3
   },
   "noise_stddev": 0.0,
   "seed": 42,
-  "iterations_run": 120,
-  "sim_elapsed_sec": 620.36,
-  "peaks_found_final": 2,
+  "iterations_run": 52,
+  "sim_elapsed_sec": 204.08,
+  "peaks_found_final": 1,
   "peaks_total": 2,
-  "peaks_found_frac": 1.0,
+  "peaks_found_frac": 0.5,
   "peak_first_found_iter": {
-    "1": 15,
-    "0": 24
+    "0": 16,
+    "1": 20
   },
   "final_peak_errors_m": [
-    0.004745,
-    0.016609
+    0.134468,
+    0.070671
   ],
-  "mean_final_peak_error_m": 0.010677,
-  "estimate_jitter_last20": 0.018843,
-  "msgs_total": 602,
-  "msgs_per_robot_per_iter": 0.8292,
-  "total_sensor_readings": 600,
-  "total_distance_m": 65.2243,
-  "mean_distance_per_robot_m": 10.8707,
-  "mean_distance_arena_widths": 1.8118,
-  "landed_frac": 0.3333,
+  "mean_final_peak_error_m": 0.102569,
+  "estimate_jitter_last20": 0.0,
+  "msgs_total": 170,
+  "msgs_per_robot_per_iter": 0.5346,
+  "total_sensor_readings": 194,
+  "total_distance_m": 44.666,
+  "mean_distance_per_robot_m": 7.4443,
+  "mean_distance_arena_widths": 1.2407,
+  "landed_frac": 1.0,
   "declared_sources": {
-    "count": 0,
-    "true": 0,
+    "count": 2,
+    "true": 2,
     "duplicate": 0,
     "false": 0,
-    "coords": [],
-    "mean_true_error_m": null
+    "coords": [
+      [
+        -1.342245,
+        -1.056572
+      ],
+      [
+        1.438131,
+        1.223707
+      ]
+    ],
+    "mean_true_error_m": 0.052743
   }
 }

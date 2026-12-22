@@ -78,6 +78,7 @@ class TPBMOController(Node):
         self.declare_parameter('max_iters', 110)
         self.declare_parameter('seed', 42)
         self.declare_parameter('log_dir', '/home/siddhardha/Music/TP_BMO_WS/results/latest')
+        self.declare_parameter('n_robots', -1)
         self.declare_parameter('early_stop_after_landed', 5)
         self.declare_parameter('max_linear_vel', 0.45)
         self.declare_parameter('max_angular_vel', 3.0)
@@ -93,6 +94,7 @@ class TPBMOController(Node):
         self.max_iters = int(self.get_parameter('max_iters').get_parameter_value().integer_value)
         self.seed = int(self.get_parameter('seed').get_parameter_value().integer_value)
         self.log_dir = Path(self.get_parameter('log_dir').get_parameter_value().string_value)
+        n_robots_ovr = int(self.get_parameter('n_robots').get_parameter_value().integer_value)
         self.early_stop_after = int(
             self.get_parameter('early_stop_after_landed').get_parameter_value().integer_value
         )
@@ -123,8 +125,15 @@ class TPBMOController(Node):
         self.eps = float(scen_cfg['eps'])
 
         robot_cfg = self.cfg['robots']
-        self.robot_names: List[str] = list(robot_cfg['names'])
-        self.spawn_poses = [tuple(map(float, p)) for p in robot_cfg['spawn_poses']]
+        all_names: List[str] = list(robot_cfg['names'])
+        default_poses = robot_cfg['spawn_poses']
+        scen_poses = scen_cfg.get('spawn_poses', default_poses)
+        default_n = int(scen_cfg.get('n_robots', len(all_names)))
+        target_n = n_robots_ovr if n_robots_ovr > 0 else default_n
+        target_n = max(1, min(target_n, len(all_names)))
+        self.robot_names = all_names[:target_n]
+        chosen_poses = scen_poses if len(scen_poses) >= target_n else default_poses
+        self.spawn_poses = [tuple(map(float, p)) for p in chosen_poses[:target_n]]
         self.N = len(self.robot_names)
         self.robots: List[RobotState] = [
             RobotState(i, name, self.spawn_poses[i]) for i, name in enumerate(self.robot_names)
@@ -165,6 +174,8 @@ class TPBMOController(Node):
         self.cmd_pubs: List = []
         self.status_pubs: List = []
         self._subs: List = []
+        self.viz_pub = self.create_publisher(String, '/tpbmo/viz', 10)
+        self.last_viz_time = 0.0
 
         for r in self.robots:
             self.cmd_pubs.append(self.create_publisher(Twist, f'/{r.name}/cmd_vel', 10))
@@ -291,6 +302,35 @@ class TPBMOController(Node):
 
     def _lights(self) -> np.ndarray:
         return np.array([r.light for r in self.robots], dtype=float)
+
+    def _publish_viz(self, sim_t: float, force: bool = False) -> None:
+        if self.last_res is None:
+            return
+        if not force and (sim_t - self.last_viz_time) < 0.06:
+            return
+        self.last_viz_time = sim_t
+        res = self.last_res
+        modes = res['mode']
+        mate = res['mate']
+        rad = res['r']
+        stable = res['stable']
+        turned = res['turned']
+        is_src = res['is_src']
+        sig = res['sig']
+        parts = []
+        for i, r in enumerate(self.robots):
+            mi = int(mate[i])
+            mx = self.robots[mi].x if (0 <= mi < self.N) else 0.0
+            my = self.robots[mi].y if (0 <= mi < self.N) else 0.0
+            parts.append(
+                f"{r.idx}|{r.name}|{r.x:.4f}|{r.y:.4f}|{float(rad[i]):.4f}|"
+                f"{MODE_NAMES[int(modes[i])]}|{mi}|{int(bool(is_src[i]))}|"
+                f"{int(stable[i])}|{self.engine.K}|{int(turned[i])}|{self.engine.retire_after}|"
+                f"{float(sig[i]):.4f}|{self.engine.Rc:.4f}|{mx:.4f}|{my:.4f}"
+            )
+        msg = String()
+        msg.data = ';'.join(parts)
+        self.viz_pub.publish(msg)
 
     def _log_iteration(self, sim_t: float, res: Dict, X: np.ndarray, fx: np.ndarray) -> None:
         modes = res['mode']
@@ -600,6 +640,7 @@ class TPBMOController(Node):
             self.targets = res['targets']
             self.step_lengths = np.linalg.norm(self.targets - X, axis=1)
             self._log_iteration(sim_t, res, X, fx)
+            self._publish_viz(sim_t, force=True)
 
             if self.iteration % 10 == 0 or self.iteration <= 3:
                 pdist_min = float(np.min(np.linalg.norm(
@@ -628,6 +669,7 @@ class TPBMOController(Node):
             return
 
         if self.phase == 'MOVE':
+            self._publish_viz(sim_t)
             finished = self._drive_toward_targets(sim_t)
             if finished:
                 self._stop_all()

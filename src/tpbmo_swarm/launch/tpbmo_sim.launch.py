@@ -45,6 +45,7 @@ def build_launch_actions(context, fixed_scenario: str | None = None):
     seed = int(LaunchConfiguration('seed').perform(context))
     log_dir = LaunchConfiguration('log_dir').perform(context)
     noise_stddev = float(LaunchConfiguration('noise_stddev').perform(context))
+    n_robots_ovr = int(LaunchConfiguration('n_robots').perform(context))
     r0_frac = float(LaunchConfiguration('r0_frac').perform(context))
     rmax_frac = float(LaunchConfiguration('rmax_frac').perform(context))
     step_override = float(LaunchConfiguration('step_override').perform(context))
@@ -96,11 +97,22 @@ def build_launch_actions(context, fixed_scenario: str | None = None):
     actions = [gz_proc]
 
     robot_xacro = os.path.join(desc_share, 'models', 'turtlebot_bfly', 'turtlebot_bfly.sdf.xacro')
-    robot_names = cfg['robots']['names']
-    colors = cfg['robots']['colors_rgba']
-    spawn_poses = cfg['robots']['spawn_poses']
+    robot_names_all = cfg['robots']['names']
+    colors_all = cfg['robots']['colors_rgba']
+    default_poses = cfg['robots']['spawn_poses']
+    scen_poses = scen_cfg.get('spawn_poses', default_poses)
+    default_n = int(scen_cfg.get('n_robots', len(robot_names_all)))
+    n_robots = n_robots_ovr if n_robots_ovr > 0 else default_n
+    n_robots = max(1, min(n_robots, len(robot_names_all)))
 
-    bridge_args = ['/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock']
+    robot_names = robot_names_all[:n_robots]
+    colors = colors_all[:n_robots]
+    spawn_poses = (scen_poses if len(scen_poses) >= n_robots else default_poses)[:n_robots]
+
+    bridge_args = [
+        '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+        '/tpbmo/viz@std_msgs/msg/String]gz.msgs.StringMsg',
+    ]
     bridge_remaps = []
 
     for i, rname in enumerate(robot_names):
@@ -138,7 +150,9 @@ def build_launch_actions(context, fixed_scenario: str | None = None):
                 '-Y', str(ryaw),
             ],
         )
-        actions.append(TimerAction(period=1.5 + 0.25 * i, actions=[spawner]))
+        # Wait long enough for Gazebo GUI Ogre2 scene tree to attach so every robot is visible
+        spawn_delay = 1.5 + 0.25 * i if headless else 4.0 + 0.45 * i
+        actions.append(TimerAction(period=spawn_delay, actions=[spawner]))
 
         bridge_args.extend([
             f'/model/{rname}/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
@@ -173,6 +187,7 @@ def build_launch_actions(context, fixed_scenario: str | None = None):
             'max_iters': max_iters,
             'seed': seed,
             'log_dir': log_dir,
+            'n_robots': n_robots,
             'early_stop_after_landed': early_stop,
             'noise_stddev': noise_stddev,
             'r0_frac': r0_frac,
@@ -184,7 +199,8 @@ def build_launch_actions(context, fixed_scenario: str | None = None):
             'settle_sec': 0.16,
         }],
     )
-    actions.append(TimerAction(period=3.5, actions=[controller]))
+    ctrl_delay = 3.5 if headless else (5.5 + 0.45 * n_robots)
+    actions.append(TimerAction(period=ctrl_delay, actions=[controller]))
 
     if auto_shutdown:
         actions.append(
@@ -211,6 +227,8 @@ def common_launch_arguments(default_max_iters: str = '100', default_log_dir: str
                               description='Random seed'),
         DeclareLaunchArgument('log_dir', default_value=default_log_dir,
                               description='Directory to write CSV/JSON logs'),
+        DeclareLaunchArgument('n_robots', default_value='-1',
+                              description='Override number of TurtleBots (-1 uses scenario default)'),
         DeclareLaunchArgument('noise_stddev', default_value='0.0',
                               description='Gaussian noise stddev added by LightIntensityPlugin'),
         DeclareLaunchArgument('r0_frac', default_value='-1.0',

@@ -257,7 +257,7 @@ class TPBMOEngine:
         for i in np.where(self.mode == SOURCE)[0]:
             if self.out[i]:
                 self.out[i] = False
-                if fx_arr[i] > self.fP[i]:
+                if fx_arr[i] > self.fP[i] + 5e-4:
                     self.P[i] = X[i].copy()
                     self.fP[i] = fx_arr[i]
                     self.sig[i] = min(self.sig[i] * self.grow, self.step)
@@ -268,7 +268,7 @@ class TPBMOEngine:
                     if self.tried[i] >= 2 * self.d:
                         self.sig[i] *= self.shrink
                         self.tried[i] = 0
-                    if np.linalg.norm(X[i] - self.P[i]) > 1e-12:
+                    if self.sig[i] >= self.sig_min and np.linalg.norm(X[i] - self.P[i]) > 1e-12:
                         Xn[i] = self.P[i].copy()
                         continue
             if self.sig[i] < self.sig_min:
